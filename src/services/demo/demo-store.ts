@@ -126,7 +126,10 @@ export class DemoStore {
       if (parsed?.schemaVersion !== 1 || !Array.isArray(parsed.sessions)) {
         return null;
       }
-      const validatedRole = parseValidUserRole(parsed.activeRole) ?? 'clinician';
+      const validatedRole =
+        parsed.activeRole === null
+          ? null
+          : (parseValidUserRole(parsed.activeRole) ?? 'clinician');
       return {
         ...parsed,
         activeRole: validatedRole,

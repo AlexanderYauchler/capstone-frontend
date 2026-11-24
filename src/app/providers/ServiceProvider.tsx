@@ -20,8 +20,8 @@ export interface ServiceContextValue {
   readonly services: ICoSignServices;
   readonly isDemoMode: boolean;
   readonly resetDemoState: () => void;
-  readonly getActiveDemoRole: () => UserRole;
-  readonly subscribeDemoRole: (listener: (role: UserRole) => void) => () => void;
+  readonly getActiveDemoRole: () => UserRole | null;
+  readonly subscribeDemoRole: (listener: (role: UserRole | null) => void) => () => void;
   readonly resetConfirmationVisible: boolean;
 }
 
@@ -79,16 +79,19 @@ export function ServiceProvider({
     return createDemoServices(demoStore);
   }, [demoStore, isDemoMode]);
 
-  const getActiveDemoRole = useCallback((): UserRole => {
+  const getActiveDemoRole = useCallback((): UserRole | null => {
     if (!demoStore) return initialRole;
-    return parseValidUserRole(demoStore.getState().activeRole) ?? 'clinician';
+    const activeRole = demoStore.getState().activeRole;
+    return activeRole === null ? null : (parseValidUserRole(activeRole) ?? 'clinician');
   }, [demoStore, initialRole]);
 
   const subscribeDemoRole = useCallback(
-    (listener: (role: UserRole) => void): (() => void) => {
+    (listener: (role: UserRole | null) => void): (() => void) => {
       if (!demoStore) return () => {};
       return demoStore.subscribe(() => {
-        const nextRole = parseValidUserRole(demoStore.getState().activeRole) ?? 'clinician';
+        const activeRole = demoStore.getState().activeRole;
+        const nextRole =
+          activeRole === null ? null : (parseValidUserRole(activeRole) ?? 'clinician');
         listener(nextRole);
       });
     },

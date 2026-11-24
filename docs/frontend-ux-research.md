@@ -316,6 +316,258 @@ The recommended single-student core is approximately 54–79 hours, with a 6–8
 
 Backlogs 6, 7, and 11–13 are good stretch items or a follow-on sprint. Export and print are more valuable than additional decorative redesign. Connected-mode API work should be planned with the backend team and is not included in this frontend-only sprint.
 
+## November 24, 2026 addendum — Epic, RediMed, and American Red Cross benchmark
+
+### Addendum scope and method
+
+This addendum preserves the November 15 audit above and adds a focused comparison of three requested public web experiences:
+
+- Epic’s public MyChart discovery, MyChart Central sign-in, help, and patient-experience pages;
+- RediMed’s public Lutheran Health Physicians urgent-care portal page and the RediMed-branded athenahealth pre-authentication and login surfaces; and
+- the American Red Cross public website, account router, and publicly visible account descriptions.
+
+The review was performed on November 24, 2026. Public pages were inspected in a desktop browser; the MyChart Central login was also checked at a 390 × 844 mobile viewport. No credentials, personal information, forms, or account registrations were submitted. CoSign was reviewed from the current source and in a local browser at `/login`, `/clinician/dashboard`, `/clinician/sessions/CS-1042`, and `/patient`.
+
+This is a qualitative UX benchmark, not a conformance certification or security assessment. Public accessibility statements are reported as claims by their publishers; they are not treated as proof that every reviewed page conforms.
+
+### Evidence boundaries and important distinctions
+
+| Organization/product | Publicly observed in this addendum | Not observed; do not infer |
+|---|---|---|
+| Epic | MyChart organization finder, MyChart Central login, public help, and Epic’s public patient-experience descriptions | An authenticated MyChart account, Epic Hyperspace, Haiku, clinician charting, production organization configuration, or any restricted UserWeb material |
+| RediMed | Lutheran Health Physicians’ RediMed portal instructions; athenaPatient landing page; RediMed-branded athenahealth email/password login | A signed-in patient chart, messages, results, billing details, clinician EHR, staff scheduling, or RediMed clinical documentation workflow |
+| American Red Cross | Public service navigation, the four-destination account router, descriptions of account capabilities, Volunteer Connection public entry pages, and accessibility/privacy statements | A clinical patient portal, clinician documentation software, or authenticated donation, blood, training, or volunteer dashboards |
+
+Epic is a healthcare software vendor, while RediMed is an urgent-care brand using third-party portal infrastructure. The American Red Cross is not a clinical documentation competitor; it is useful here only as a benchmark for complex service routing, account segmentation, brand hierarchy, help, and accessibility.
+
+### Epic public UX benchmark
+
+#### Login and authentication
+
+Publicly accessible observations:
+
+- [Find your MyChart](https://www.mychart.org/l/en-us/login/) makes organization discovery the primary task, with one prominent search field for organization name, state, or country. “Log in with Epic ID” is a distinct secondary path rather than another field in the search form.
+- [MyChart Central](https://central.mychart.org/MyChart/Authentication/Login) presents a narrow, centered authentication card with Epic ID, password, show-password control, “Forgot login information?”, a full-width Log in action, passkey login, Help, Sign up, language selection, and a high-contrast theme link.
+- The MyChart Central login retained the same task order at 390 × 844: brand, language, credentials, recovery, primary login, passkey, explanation/help/sign-up, then app links. The form filled the mobile width without requiring horizontal navigation.
+- Epic’s [public help](https://www.mychart.org/l/en-us/help/?decisionTreeExpanded=1&patientHelpCurrent=account) documents activation-code and self-sign-up, username/password recovery, two-step verification help, biometrics, passcodes, passkeys, trusted-device settings, lockout recovery, and account settings. These are documented capabilities, not features exercised during this review.
+- [Epic’s patient-experience page](https://www.epic.com/software/patient-experience/) describes MyChart Central as one Epic ID across linked MyChart organizations. It also makes clear that deeper implementation resources require a restricted UserWeb login.
+
+UX interpretation for CoSign:
+
+- Authentication is visually separated from product education. The sign-in screen has one dominant task and only a few contextual escape routes.
+- Account recovery and alternative authentication are placed in the authentication context, not hidden in a general settings page.
+- A single identity can connect multiple organizational accounts, but organization context remains visible and selectable.
+- Epic’s public clinician software is restricted. CoSign should not claim that its clinician navigation, note review, or dashboard matches Hyperspace based on these patient-facing pages.
+
+#### Healthcare portal navigation and account management
+
+Public help groups patient tasks around access, appointments, eCheck-In, sharing, linked apps/devices, proxy access, linked accounts, personal information, and security settings. Epic’s public page also describes scheduling, communication, online payment, remote monitoring, record sharing, and patient education. Availability varies by healthcare organization; the MyChart finder explicitly warns that not every organization offers every feature.
+
+The strongest pattern for CoSign is not to copy the full MyChart feature breadth. It is to make account, organization, security, linked access, and support discoverable while keeping CoSign’s released-report experience narrow.
+
+#### Visual hierarchy, branding, accessibility, and responsiveness
+
+- The finder uses a calm blue/pink healthcare palette, a large plain-language heading, a wide search control, and one secondary account card. The page is much less information-dense than CoSign’s current role hub.
+- The authentication screen retains MyChart/Epic identity while reducing navigation to login-related tasks. Primary, recovery, passkey, help, and sign-up actions are visually distinct.
+- A skip link was exposed in the accessibility tree on the MyChart finder. The login exposed explicit field labels, show-password state, language selection, help, and high-contrast theme access.
+- Only the public login was checked at a mobile viewport. Authenticated MyChart responsiveness was not evaluated.
+
+### RediMed public UX benchmark
+
+#### Portal discovery and enrollment
+
+The official [MedStat and RediMed patient portal page](https://www.lutheranhealthphysicians.com/patient-portal-uc) says patients can review urgent-care visit details, communicate with the clinic, and store critical health information. It states that enrollment starts during check-in: the patient provides an email address, receives a portal email within a few days, creates a password, and can then access visit information and test results.
+
+Specific public observations:
+
+- The Lutheran page uses two navigation tiers, breadcrumbs, a service-specific left navigation column, and a descriptive content column.
+- The content clearly separates new enrollment instructions from “Already signed up?” links.
+- It routes visits after September 18, 2023 to separate MedStat and RediMed athenahealth portals and retains a distinct legacy link for older visits. This is an important continuity pattern, but also creates version/vendor fragmentation.
+- The [RediMed portal landing page](https://patient.athenahealth.com/29579-1/) places an emergency message above a centered card with exactly three choices: Log in, Create an Account, and Pay a bill. Spanish, accessibility, privacy, and terms links are in the footer.
+- Selecting Log in led to an athenahealth identity form that retained “RediMed” as the destination context and exposed email, password, show-password, Log In, Sign up, and Forgot Password.
+
+UX interpretation for CoSign:
+
+- The handoff preserves enough destination context to reassure the user that an external identity provider is still taking them to RediMed.
+- Enrollment instructions explain the prerequisite and expected next step before the user reaches authentication.
+- Emergency guidance is prominent and appropriately separate from routine portal access.
+- Portal fragmentation by encounter date is a cautionary example: CoSign should avoid making patients know which backend, deployment, or record version owns a report.
+
+#### Visual hierarchy, accessibility, and limitations
+
+- The public Lutheran page is information-heavy and uses a conventional healthcare-site hierarchy. Its portal content is readable, but the global navigation, local service navigation, breadcrumbs, and large footer compete with the sign-in task.
+- The athenaPatient landing and identity form are substantially more focused: a single centered card, generous whitespace, full-width primary action, and a small number of secondary paths.
+- Lutheran Health Physicians publishes an [ADA Digital Accessibility Statement](https://www.lutheranhealthphysicians.com/ada-accessibility) that identifies WCAG 2.0/2.1 Level AA as its target and provides phone/form feedback channels. The portal landing links to an [athenahealth accessibility statement](https://www.athenahealth.com/resources/accessibility). These statements were not independently validated.
+- RediMed’s public portal was inspected only before authentication. Responsive behavior was not reliably verified in the browser tooling, so no mobile-layout conclusion is made.
+
+### American Red Cross public UX benchmark
+
+#### Account routing and authentication model
+
+The [American Red Cross sign-in page](https://www.redcross.org/sign-in.html) does not assume that “account” means one product. It first asks the user to select the relevant service context through four tabs:
+
+| Public account destination | Publicly stated purpose |
+|---|---|
+| Training Services | Complete classes, review course history/certificates, and find courses/materials |
+| Financial Donations | View tax receipts and donation history and manage recurring donations |
+| Blood Donation | Schedule/manage appointments, track donation history, and view mini-physical results; separate leader/hospital access is also referenced |
+| Volunteer Connection | Access volunteer resources, news, and opportunities |
+
+Specific observations:
+
+- The selected service tab changes the explanation, illustration, and one explicit sign-in action. In the accessibility tree, the controls were exposed as tabs with selected state and associated content.
+- The page keeps the Red Cross global navigation and bold red/black/white brand system visible. This provides strong brand continuity but makes the sign-in page busier than MyChart Central or athenahealth.
+- Service labels are written in user language rather than vendor or identity-system terminology.
+- Financial-donation access includes a Spanish password-help link. Volunteer support pages publish a helpline for account issues.
+- The public Volunteer Connection intake page explains a staged application flow: application/profile credentials, contact verification, policy agreement, and background check where required. A returning applicant is told that sign-in returns them to where they left off.
+
+#### Account management, accessibility, and limitations
+
+- Public Red Cross material describes management of recurring donations, personal information, appointments, volunteer opportunities/hours, and training certificates. Those authenticated interfaces were not entered or inspected.
+- The direct financial-account URL rendered the global header but no account content in the automated browser. This is documented as an access/rendering limitation; no conclusions are drawn about the donor login form itself.
+- The Red Cross [accessibility statement](https://www.redcross.org/accessibility.html) states a WCAG 2.1 Level AA goal and provides `accessibility@redcross.org` for feedback. The public site exposed a skip link and labeled primary controls in the accessibility tree.
+- Responsive behavior for the sign-in router was not reliably verified in the browser tooling, so desktop observations should not be generalized to mobile.
+- The Red Cross site is not evidence for clinical record review, clinician sign-off, patient-release safety, or EHR interaction. Its value to CoSign is account/service routing and brand consistency only.
+
+### Cross-site comparison against current CoSign
+
+| Focus | Epic/MyChart public pages | RediMed public pages | American Red Cross public pages | CoSign current implementation |
+|---|---|---|---|---|
+| Entry task | Find an organization or use Epic ID | Understand enrollment, then enter the RediMed portal | Choose the service/account context | Choose among four demo personas, several quick links, global role shortcuts, and multiple workspace CTAs |
+| Authentication | Epic ID/password, passkey, recovery, sign-up, help, language, high contrast | athenahealth email/password with RediMed context, sign-up, recovery | Different downstream systems by service | No production authentication; client-side demo role switching only |
+| Account context | Linked organizations and account settings | RediMed brand survives third-party identity handoff | Service context selected before sign-in | Active persona is visible, but role switching behaves like authentication and would be unsafe/confusing in production |
+| Patient navigation | Broad self-service ecosystem; features vary by organization | Visit details, clinic communication, stored health information, test results are publicly described | Not a patient portal | Strong released-summary overview, reports, and visit history; no patient profile/security/support/preferences area |
+| Clinician workflow | Restricted; not benchmarked here | Not public | Not applicable | Public local demo exposes capture, evidence-backed SOAP review, clarifications, approval, release, and analytics |
+| Hierarchy | Focused authentication and organization discovery | Focused portal card after a denser public-site handoff | Strong service segmentation but busy global chrome | Strong branding and workflow cues, but the role hub and clinician dashboard have competing actions and high information density |
+| Accessibility evidence | Skip link, labeled controls, language, high-contrast option; mobile login checked | Accessibility statements and labeled pre-auth controls | Skip link, semantic tabs, published WCAG goal | Skip link, visible focus, role-scoped nav, accessible mobile tabs, live regions, and responsive drawer; real-browser accessibility regression suite still absent |
+
+### Current CoSign implementation refresh
+
+The following corrects implementation drift in the November 15 findings without deleting the historical record above:
+
+- **Implemented since the earlier audit:** `ClinicalSessionDetailPage.tsx` now renders a true two-column report/transcript workbench at `lg` widths and keeps a three-tab mobile/tablet mode.
+- **Implemented since the earlier audit:** the review tabs and dashboard queue use complete tab/panel relationships and shared keyboard navigation behavior.
+- **Implemented since the earlier audit:** `SoapReportEditorPanel.tsx` now provides a sticky draft action/status bar.
+- **Implemented since the earlier audit:** `CaptureEncounterForm.tsx` exposes patient, department, documentation template, visit reason, clinical category, and primary symptom before consent.
+- **Still current:** the clinician dashboard shows New recording in both the sticky global header and the hero, alongside Manage all sessions and Review priority. The locally rendered dashboard remains dense above the queue.
+- **Still current:** `/login` is a polished demonstration hub, not an authentication interface. It contains the simulation notice, utility role switcher, five portal-navigation choices, two hero CTAs, seven quick links, four role cards, and another clinical-session CTA. This is useful for capstone exploration but too complex to become a production sign-in page.
+- **Still current:** `AuthProvider.tsx` resolves users from fixed demo fixtures and `RoleGuard.tsx` protects routes only within the client demo. There are no credentials, session timeout, MFA/passkey, recovery, sign-out, organization selection, or server-enforced authorization flows.
+- **Still current:** patient navigation is intentionally narrow and clear—Overview, My reports, and Visit history—but there is no patient account/profile, security, notification, proxy-access, support, or communication area.
+- **Still current:** clinician/admin Settings controls only default note template, preferred microphone, and interface density. The admin users page explicitly labels real account management as future identity-service work.
+
+### What CoSign should adopt, adapt, and avoid
+
+| Decision | Pattern | CoSign application |
+|---|---|---|
+| Adopt | MyChart Central’s single-task login hierarchy | Use a compact authentication card with organization context, recovery/help, and optional stronger authentication; move product exploration out of the critical sign-in path |
+| Adopt | RediMed’s branded third-party handoff | If CoSign uses enterprise SSO/EHR launch, preserve organization/workspace name and explain where the user is going before redirecting |
+| Adopt | Red Cross service-first routing | After identity is known, route users to the workspace or task their entitlements support; use human task labels rather than internal role codes |
+| Adapt | MyChart linked-account context | Show active organization, department, patient/proxy context, and connected source clearly; do not attempt a full multi-organization hub in the capstone unless required |
+| Adapt | RediMed enrollment explanation | Explain invite/activation prerequisites, expected email/SMS, support path, and what data becomes available after activation |
+| Preserve | CoSign’s explicit clinician-in-the-loop gates | Keep clarification blockers, revision history, separate approval/release, and evidence provenance; none of the public benchmarks justify weakening them |
+| Avoid | RediMed’s date/vendor fragmentation | Do not ask users to choose a portal based on encounter date or backend; normalize released reports behind one CoSign history |
+| Avoid | Treating demo role switching as production authentication | In production, identity, authorization, organization membership, and context selection must be distinct and server enforced |
+| Avoid | Copying Red Cross global-site density into a clinical task | Keep service routing concise and remove marketing, social sharing, and unrelated global navigation from authenticated clinical workspaces |
+
+### Actionable recommendations for CoSign
+
+#### A. P0 — Separate the demo role hub from the future production sign-in
+
+- Keep the existing `/login` experience as a clearly named **Demo role hub** for capstone review.
+- Define a separate future `/sign-in` shell with organization/SSO context, a primary sign-in action, recovery/help, privacy/security links, and a visible “Use demonstration workspace” secondary path.
+- Do not relabel the current role cards as authentication. `switchDemoRole` is a simulation and must remain presented as such.
+- **Acceptance criteria:** no production-looking page implies that choosing Clinician, Patient, Analyst, or Admin authenticates or authorizes a real user; demo state remains unmistakable before and after entry.
+
+#### B. P0 — Design the identity, entitlement, and workspace-context states before backend integration
+
+Document and prototype these states before implementation:
+
+1. invited but not activated;
+2. SSO/EHR launch;
+3. email/password or passkey, if supported;
+4. MFA challenge;
+5. forgot/reset credentials;
+6. locked/expired session;
+7. one role/one organization;
+8. multiple authorized workspaces or departments;
+9. patient proxy/delegate access;
+10. no authorized workspace and support escalation.
+
+Epic’s public help is a useful inventory, but the exact authentication methods must be chosen with the backend/security team. Frontend mockups must not promise passkeys, biometrics, MFA, or proxy access until the identity architecture supports them.
+
+#### C. P0 — Replace the production role switcher with an account/workspace menu
+
+- For production, show avatar/name, current role, organization, department, Settings, Help, and Sign out.
+- Offer a workspace/department switch only when the signed-in account is entitled to more than one context.
+- Require an explicit context confirmation when switching could change the patient population or permissions.
+- Retain the current one-click demo role switcher only in demo mode.
+- **Acceptance criteria:** a patient cannot expose clinician/admin routes by selecting a client-side role; active organization and role are announced in the page and to assistive technology.
+
+#### D. P1 — Simplify CoSign’s first-screen hierarchy
+
+- Reduce the future sign-in view to brand, organization context, one sentence of value, the authentication action, recovery/help, and a secondary demo link.
+- On the existing demo hub, demote duplicate top-level portal-navigation buttons or quick links so the four persona cards remain the obvious exploration choice.
+- Keep the synthetic-data notice, but shorten repeated “demo/synthetic” explanations after the first clear disclosure.
+- **Benchmark basis:** MyChart Central and athenahealth both use a narrow centered task; Red Cross adds service selection only because it truly routes to different account systems.
+
+#### E. P1 — Complete account and support affordances appropriate to CoSign’s scope
+
+- Add a role-appropriate Account & security destination to the design inventory, separate from workspace preferences.
+- Patient minimum: name/contact display, communication preferences, privacy/help links, linked/proxy access status if supported, and sign out.
+- Clinician minimum: name/credentials, organization/department, session/security status, help, and sign out. Keep microphone/template/density under Workspace preferences.
+- Admin minimum: identity-provider status, role assignments, activation state, and immutable audit references; real mutations must wait for backend authorization.
+
+#### F. P1 — Keep clinician navigation task-first and remove competing primary actions
+
+- Preserve Dashboard, Clinical sessions, Reports & review, Analytics, Settings, and the global New recording CTA.
+- Remove or demote the duplicate New recording button in the dashboard hero. Make the hero’s dominant action the highest-priority clinical task.
+- Keep the newly implemented split review, keyboard tabs, sticky save state, and visible encounter metadata.
+- **Acceptance criteria:** one visually dominant capture action per viewport; priority review remains one click away; workflow safety states are not compressed into color-only indicators.
+
+#### G. P1 — Strengthen the patient portal without recreating MyChart
+
+- Preserve Overview, My reports, and Visit history as the core CoSign scope.
+- Add Profile & preferences and Help/Contact care team only when backed by real routes and support ownership.
+- Surface release notifications and document availability states; keep unreleased drafts, transcript/audio, and internal clarification content excluded.
+- Continue the existing patient-safe care-plan hierarchy: latest visit, medications, tests, follow-up, and contact guidance.
+- Do not add appointments, billing, broad messaging, or full medical-record management merely because MyChart offers them; those are out of scope unless CoSign becomes a general patient portal.
+
+#### H. P1 — Make connected-system handoffs explicit
+
+For a future Epic/SSO/EHR launch, show:
+
+- source system and organization;
+- signed-in user and role;
+- active patient/encounter when launched in context;
+- what will be opened or shared;
+- a safe return path; and
+- an error/recovery path if context or authorization is missing.
+
+This adapts the reassuring RediMed→athenahealth handoff while avoiding its encounter-date fragmentation.
+
+#### I. P1 — Add responsive and accessibility regression coverage for entry/account flows
+
+- Test the demo hub, future sign-in, account menu, patient overview, clinician dashboard, review workbench, and session-expired state at 360/390, 768, 1024, and 1280 pixels.
+- Add keyboard tests for service/workspace selection, tab order, drawers, recovery/help, account menus, and dialogs.
+- Add automated accessibility checks plus manual screen-reader review of identity/context announcements and errors.
+- Preserve the current skip link, focus indicators, live regions, text-plus-icon status, and mobile drawer.
+- Treat third-party accessibility statements as vendor evidence only; CoSign still needs its own WCAG 2.2 AA target and verification.
+
+#### J. P2 — Resolve existing patient portability gaps
+
+- Implement the previously identified patient-safe print/download flow for released reports.
+- Consider “Copy link to this view” only for non-sensitive aggregate analytics, never patient reports without an authenticated, expiring access model.
+- If multiple organizations are later supported, present one normalized history with visible source labels instead of separate portals by vendor/date.
+
+### Recommended sequencing
+
+1. **Now, documentation/design only:** A–D, including a production authentication state diagram and low-fidelity sign-in/account menu mockups.
+2. **Next frontend sprint after backend/security alignment:** C, E, and H with real service contracts and server-enforced authorization.
+3. **Parallel usability sprint:** F, G, and I, which improve current demo clarity without pretending production authentication exists.
+4. **Follow-on:** J plus analytics export and remaining end-to-end coverage from the original backlog.
+
+No application code was modified for this benchmark addendum.
+
 ## Sources
 
 ### Product sources
@@ -334,6 +586,17 @@ Backlogs 6, 7, and 11–13 are good stretch items or a follow-on sprint. Export 
 - [Parkview Health — Public home page](https://www.parkview.com/)
 - [Parkview Health — MyChart information](https://www.parkview.com/medical-services/virtual-health/mychart)
 - [Parkview Health — MyChart Help Center](https://www.parkview.com/medical-services/virtual-health/mychart/mychart-help-center)
+- [Epic MyChart — Find your MyChart](https://www.mychart.org/l/en-us/login/)
+- [Epic MyChart Central — Public login](https://central.mychart.org/MyChart/Authentication/Login)
+- [Epic MyChart — Account and login help](https://www.mychart.org/l/en-us/help/?decisionTreeExpanded=1&patientHelpCurrent=account)
+- [Lutheran Health Physicians — MedStat and RediMed patient portal](https://www.lutheranhealthphysicians.com/patient-portal-uc)
+- [RediMed athenaPatient — Public portal landing](https://patient.athenahealth.com/29579-1/)
+- [Lutheran Health Physicians — ADA Digital Accessibility Statement](https://www.lutheranhealthphysicians.com/ada-accessibility)
+- [athenahealth — Accessibility](https://www.athenahealth.com/resources/accessibility)
+- [American Red Cross — Account sign-in router](https://www.redcross.org/sign-in.html)
+- [American Red Cross — Volunteer intake overview](https://volunteerconnection.redcross.org/?nd=intake_content)
+- [American Red Cross — Accessibility](https://www.redcross.org/accessibility.html)
+- [American Red Cross — Privacy policy](https://www.redcross.org/privacy-policy.html)
 
 ### Accessibility and usability sources
 

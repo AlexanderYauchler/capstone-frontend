@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Outlet, useLocation, useNavigate } from 'react-router';
+import { Navigate, Outlet, useLocation, useNavigate } from 'react-router';
 import { ShieldAlert } from 'lucide-react';
 import { useAuth } from '../providers/AuthProvider';
 import { AppShell } from '../../design-system/layouts/AppShell';
@@ -13,16 +13,20 @@ export function RoleGuard({
 }: {
   readonly allowedRoles: readonly UserRole[];
 }) {
-  const { currentUser, switchDemoRole } = useAuth();
+  const { currentUser, isAuthenticated, switchDemoRole } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const urlDemoRole = parseValidUserRole(new URLSearchParams(location.search).get('demoRole'));
 
   useEffect(() => {
-    if (urlDemoRole && urlDemoRole !== currentUser.role) {
+    if (isAuthenticated && urlDemoRole && urlDemoRole !== currentUser.role) {
       void switchDemoRole(urlDemoRole);
     }
-  }, [currentUser.role, switchDemoRole, urlDemoRole]);
+  }, [currentUser.role, isAuthenticated, switchDemoRole, urlDemoRole]);
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
 
   const effectiveRole = urlDemoRole ?? currentUser.role;
 
