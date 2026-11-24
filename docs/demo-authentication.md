@@ -101,3 +101,34 @@ Before enabling connected sign-in:
 Do not expose demo role switching, synthetic identities, or demo session state
 as connected-mode authentication. No production authentication provider or
 additional dependency is included in this project change.
+
+## Sprint completion, validation, and limitations
+
+This sprint completes the login-page redesign and the role-based demo
+authentication experience described above. Verified functionality includes
+entry to all four demo workspaces, route protection, same-tab session
+persistence, account profile details, logout, and accessible role-aware
+navigation. Existing clinician recording, review, approval, release, and patient
+report workflows remain covered by regression tests.
+
+Validation completed for this sprint:
+
+| Check | Result |
+|---|---|
+| `npm run typecheck` | Passed |
+| `npm run lint` | Passed |
+| `npm test -- --no-file-parallelism --maxWorkers=1` | Passed; 10 test files, 82 tests |
+| `npm run build` | Passed |
+
+Known limitations:
+
+- Manual email/password authentication is not implemented and is deferred to a
+  future sprint. The login form is an explicitly labeled preview; its
+  credentials are not transmitted, persisted, or validated against an account.
+- Demo identities, role selection, route guards, account details, and logout
+  are client-side simulation only. They are not security controls or a
+  substitute for backend authentication and authorization.
+- Demo state persistence is limited to the current tab's `sessionStorage`.
+- Connected-mode authentication, server-enforced permissions, session
+  revocation, credential recovery, and account lifecycle remain future backend
+  integration work as described above.
