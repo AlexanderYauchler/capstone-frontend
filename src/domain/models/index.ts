@@ -24,6 +24,7 @@ export type DepartmentId = 'primary_care' | 'endocrinology' | 'cardiology' | 'ac
 export interface User {
   readonly id: string;
   readonly displayName: string;
+  readonly email: string;
   readonly role: UserRole;
   readonly title: string;
   readonly department?: DepartmentId;

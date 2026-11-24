@@ -13,8 +13,10 @@ import { useServiceContext } from './ServiceProvider';
 
 export interface AuthContextValue {
   readonly currentUser: User;
+  readonly isAuthenticated: boolean;
   readonly demoUsers: readonly User[];
   readonly switchDemoRole: (role: UserRole) => Promise<User>;
+  readonly signOut: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -37,7 +39,8 @@ export function AuthProvider({
     getActiveDemoRole,
     getActiveDemoRole,
   );
-  const currentUser = resolveUserForRole(activeRole);
+  const currentUser = resolveUserForRole(activeRole ?? 'clinician');
+  const isAuthenticated = activeRole !== null;
 
   const switchDemoRole = useCallback(
     async (role: UserRole): Promise<User> => {
@@ -49,12 +52,19 @@ export function AuthProvider({
     [queryClient, services.auth],
   );
 
+  const signOut = useCallback(async (): Promise<void> => {
+    await services.auth.signOut();
+    queryClient.clear();
+  }, [queryClient, services.auth]);
+
   return (
     <AuthContext.Provider
       value={{
         currentUser,
+        isAuthenticated,
         demoUsers: DEMO_USERS,
         switchDemoRole,
+        signOut,
       }}
     >
       {children}
