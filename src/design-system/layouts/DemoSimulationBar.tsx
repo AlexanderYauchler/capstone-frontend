@@ -1,11 +1,11 @@
-import { RotateCcw, X } from 'lucide-react';
-import { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router';
-import { useServiceContext } from '../../app/providers/ServiceProvider';
-import { defaultClinicClock } from '../../config/clock';
+import { RotateCcw, X } from "lucide-react";
+import { useState } from "react";
+import { useLocation, useNavigate } from "react-router";
+import { useServiceContext } from "../../app/providers/ServiceProvider";
 
 export function DemoSimulationBar() {
-  const { isDemoMode, resetDemoState, resetConfirmationVisible } = useServiceContext();
+  const { isDemoMode, resetDemoState, resetConfirmationVisible } =
+    useServiceContext();
   const [dismissed, setDismissed] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
@@ -19,9 +19,11 @@ export function DemoSimulationBar() {
     // navigate to the clinician dashboard so identity, store, and route stay consistent.
     const path = location.pathname;
     const isClinicianAccessibleRoute =
-      path === '/login' || path === '/settings' || path.startsWith('/clinician');
+      path === "/login" ||
+      path === "/settings" ||
+      path.startsWith("/clinician");
     if (!isClinicianAccessibleRoute) {
-      void navigate('/clinician/dashboard');
+      void navigate("/clinician/dashboard");
     }
   };
 
@@ -33,15 +35,14 @@ export function DemoSimulationBar() {
     >
       <div className="max-w-[1320px] mx-auto px-4 sm:px-8 py-1.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex-1 min-w-[200px]">
-          <strong className="font-bold text-[#0d4026]">CoSign Clinical AI</strong> ·{' '}
-          <strong className="font-bold">Synthetic Demo Mode</strong> (
-          <span className="tabular-nums font-semibold">
-            {defaultClinicClock.referenceDisplayDate}
-          </span>
-          )
+          <strong className="font-bold text-[#0d4026]">
+            CoSign Clinical AI
+          </strong>{" "}
+          · <strong className="font-bold">Synthetic Demo Mode</strong>
           <span className="hidden sm:inline">
-            {' '}
-            — fictional demonstration records only; simulated role switcher (not production auth).
+            {" "}
+            — fictional demonstration records only; simulated role switcher (not
+            production auth).
           </span>
         </div>
 

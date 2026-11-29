@@ -18,6 +18,7 @@ export const DEMO_USERS: readonly User[] = [
   {
     id: 'usr-clinician-lee',
     displayName: 'Dr. Jordan Lee',
+    email: 'jordan.lee@northfield-demo.org',
     role: 'clinician',
     title: 'Attending Physician · Primary Care',
     department: 'primary_care',
@@ -26,6 +27,7 @@ export const DEMO_USERS: readonly User[] = [
   {
     id: 'usr-patient-morgan',
     displayName: 'Alex Morgan',
+    email: 'alex.morgan@northfield-demo.org',
     role: 'patient',
     title: 'Patient Portal Member',
     organizationName: 'Northfield Primary Care',
@@ -34,6 +36,7 @@ export const DEMO_USERS: readonly User[] = [
   {
     id: 'usr-admin-brooks',
     displayName: 'Taylor Brooks',
+    email: 'taylor.brooks@northfield-demo.org',
     role: 'admin',
     title: 'Clinical Workspace Administrator',
     organizationName: 'Northfield Primary Care',
@@ -41,6 +44,7 @@ export const DEMO_USERS: readonly User[] = [
   {
     id: 'usr-analyst-rivera',
     displayName: 'Sam Rivera',
+    email: 'sam.rivera@northfield-demo.org',
     role: 'analyst',
     title: 'Clinical Quality & Population Analyst',
     organizationName: 'Northfield Primary Care',
