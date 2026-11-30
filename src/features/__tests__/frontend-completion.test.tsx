@@ -310,6 +310,15 @@ describe('Analytics', () => {
     await user.click(screen.getByRole('button', { name: /Apply filters/i }));
     expect(await screen.findByText(/start date must be on or before the end date/i)).toBeInTheDocument();
   });
+
+  it('applies Year to date even when the first record is after January 1', async () => {
+    const user = userEvent.setup();
+    renderApp(['/clinician/analytics?view=cohort'], storeFor('clinician'));
+    await screen.findByText(/Visits in this view/i);
+    await user.click(screen.getByRole('button', { name: /^Year to date$/i }));
+    await user.click(screen.getByRole('button', { name: /Apply filters/i }));
+    expect(await screen.findByText(/Jan 1, 2026 to Oct 6, 2026/)).toBeInTheDocument();
+  });
 });
 
 describe('Role-based access', () => {
