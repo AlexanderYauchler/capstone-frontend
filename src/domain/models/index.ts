@@ -224,7 +224,8 @@ export interface TranscriptSegment {
   readonly startSeconds: number;
   readonly endSeconds: number;
   readonly timestampLabel: string; // "00:28", "01:25", "03:18", "04:06"
-  readonly speaker: 'patient' | 'clinician';
+  readonly speaker: 'patient' | 'clinician' | 'unknown';
+  readonly speakerLabel?: string;
   readonly text: string;
   readonly requiresClarification?: boolean;
   readonly linkedClarificationId?: string;
