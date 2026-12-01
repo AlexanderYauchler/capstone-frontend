@@ -1,7 +1,8 @@
 import type { ICoSignServices } from '../contracts';
+import { getConnectedReviewBundle } from './connected-review';
 
 // ============================================================================
-// CoSign — Connected Mode Provisional API Adapter Skeleton
+// CoSign — Connected Mode API Adapter
 // Activated when VITE_APP_MODE=connected.
 // Note: Does NOT instantiate DemoStore or write any data to sessionStorage.
 // ============================================================================
@@ -26,7 +27,7 @@ export function createConnectedServices(apiBaseUrl: string): ICoSignServices {
       getDashboardMetrics: () => notConnectedError('/sessions/dashboard-metrics'),
       listSessions: () => notConnectedError('/sessions'),
       getSessionById: (id) => notConnectedError(`/sessions/${id}`),
-      getSessionReviewBundle: (id) => notConnectedError(`/sessions/${id}/review-bundle`),
+      getSessionReviewBundle: (id, signal) => getConnectedReviewBundle(apiBaseUrl, id, signal),
       createSession: () => notConnectedError('/sessions'),
       confirmPatientConsent: (id) => notConnectedError(`/sessions/${id}/consent`),
     },

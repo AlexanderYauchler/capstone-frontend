@@ -25,6 +25,7 @@ import { StatusBadge } from '../../design-system/components/StatusBadge';
 export interface TranscriptEvidencePanelProps {
   readonly session: ClinicalSession;
   readonly transcript?: Transcript;
+  readonly isConnected?: boolean;
   readonly report?: ClinicalReport;
   readonly activeSegmentId: string | null;
   readonly onSelectSegment: (segmentId: string | null) => void;
@@ -35,6 +36,7 @@ type SpeakerFilter = 'all' | 'flagged' | 'patient' | 'clinician';
 export function TranscriptEvidencePanel({
   session,
   transcript,
+  isConnected = false,
   report,
   activeSegmentId,
   onSelectSegment,
@@ -93,10 +95,9 @@ export function TranscriptEvidencePanel({
       }
 
       if (!query) return true;
-      const speakerName =
-        segment.speaker === 'clinician'
-          ? session.assignedClinicianName
-          : session.patientName;
+      const speakerName = segment.speakerLabel ??
+        (segment.speaker === 'clinician' ? session.assignedClinicianName
+          : segment.speaker === 'patient' ? session.patientName : 'Unknown speaker');
       return (
         segment.text.toLowerCase().includes(query) ||
         segment.timestampLabel.toLowerCase().includes(query) ||
@@ -222,7 +223,7 @@ export function TranscriptEvidencePanel({
           />
           <span>
             Select a timestamp or evidence control to inspect report mappings.
-            Audio playback is not available in this demo.
+            {' '}{isConnected ? 'Audio playback is unavailable in this review.' : 'Audio playback is not available in this demo.'}
           </span>
         </div>
 
@@ -410,9 +411,10 @@ export function TranscriptEvidencePanel({
                     ? linkedClarification.status === 'unresolved'
                     : Boolean(segment.requiresClarification);
                   const isPatient = segment.speaker === 'patient';
-                  const speakerName = isPatient
-                    ? session.patientName
-                    : session.assignedClinicianName;
+                  const isUnattributed = segment.speaker === 'unknown';
+                  const speakerName = segment.speakerLabel ??
+                    (isPatient ? session.patientName
+                      : isUnattributed ? 'Unknown speaker' : session.assignedClinicianName);
 
                   return (
                     <li
@@ -425,7 +427,7 @@ export function TranscriptEvidencePanel({
                             ? 'border-[#f26b21] bg-[#fffaf6]'
                             : isPatient
                               ? 'border-[#7dc242] bg-white'
-                              : 'border-[#00783c] bg-white'
+                              : isUnattributed ? 'border-[#9fb3a8] bg-white' : 'border-[#00783c] bg-white'
                       }`}
                     >
                       <div
@@ -433,9 +435,9 @@ export function TranscriptEvidencePanel({
                       >
                         <div className="flex min-w-0 items-center gap-2.5">
                           <span
-                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${isPatient ? 'bg-[#eaf4df] text-[#4d7d24]' : 'bg-[#00783c] text-white'}`}
+                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${isPatient ? 'bg-[#eaf4df] text-[#4d7d24]' : isUnattributed ? 'bg-[#e9eeeb] text-[#495057]' : 'bg-[#00783c] text-white'}`}
                           >
-                            {isPatient ? (
+                            {isPatient || isUnattributed ? (
                               <UserRound
                                 className="h-4 w-4"
                                 aria-hidden="true"
@@ -448,12 +450,14 @@ export function TranscriptEvidencePanel({
                             )}
                           </span>
                           <div className="min-w-0">
-                            <p className="truncate text-xs font-bold uppercase tracking-[0.08em] text-[#0d4026]">
+                            <p className={`truncate text-xs font-bold tracking-[0.08em] text-[#0d4026] ${segment.speakerLabel ? '' : 'uppercase'}`}>
                               {speakerName}
                             </p>
-                            <p className="text-[10.5px] font-semibold text-[#6a746f]">
-                              {isPatient ? 'Patient' : 'Clinician'}
-                            </p>
+                            {!segment.speakerLabel && !isUnattributed && (
+                              <p className="text-[10.5px] font-semibold text-[#6a746f]">
+                                {isPatient ? 'Patient' : 'Clinician'}
+                              </p>
+                            )}
                           </div>
                         </div>
 
@@ -595,10 +599,11 @@ export function TranscriptEvidencePanel({
           </>
         ) : (
           <p className="text-xs leading-relaxed text-[#495057]">
-            {session.processing.status === 'running' ||
-            session.processing.status === 'failed_retryable'
-              ? 'Transcript segments will appear once the speech transcription stage completes.'
-              : 'Summary report finalized; detailed transcript segments are archived for this synthetic fixture.'}
+            {isConnected
+              ? transcript ? 'The backend transcript contains no timed segments.' : 'There is no transcript available for this visit yet.'
+              : session.processing.status === 'running' || session.processing.status === 'failed_retryable'
+                ? 'Transcript segments will appear once the speech transcription stage completes.'
+                : 'Summary report finalized; detailed transcript segments are archived for this synthetic fixture.'}
           </p>
         )}
       </div>
