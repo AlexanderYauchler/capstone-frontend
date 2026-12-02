@@ -49,6 +49,7 @@ export interface SessionReviewBundle {
   readonly recording?: RecordingMetadata;
   readonly transcript?: Transcript;
   readonly report?: ClinicalReport;
+  readonly reviewNotice?: string;
 }
 
 export interface IAuthService {
@@ -116,7 +117,7 @@ export interface ISessionService {
   getDashboardMetrics(): Promise<DashboardSummaryMetrics>;
   listSessions(filter?: SessionListFilter): Promise<readonly ClinicalSession[]>;
   getSessionById(sessionId: string): Promise<ClinicalSession>;
-  getSessionReviewBundle(sessionId: string): Promise<SessionReviewBundle>;
+  getSessionReviewBundle(sessionId: string, signal?: AbortSignal): Promise<SessionReviewBundle>;
   createSession(input: CreateClinicalSessionInput): Promise<ClinicalSession>;
   confirmPatientConsent(sessionId: string): Promise<ClinicalSession>;
   listPatients(): Promise<readonly PatientReference[]>;

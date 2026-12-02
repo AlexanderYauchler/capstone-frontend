@@ -20,7 +20,9 @@ import { Button, ButtonLink } from '../../design-system/components/Button';
 import { Card } from '../../design-system/components/Card';
 import { Dialog } from '../../design-system/components/Dialog';
 import { StatusBadge } from '../../design-system/components/StatusBadge';
+import { useMediaQuery } from '../../design-system/hooks/useMediaQuery';
 import { ROLE_WORKSPACE_LABELS } from '../../design-system/layouts/Sidebar';
+import { handleTabListKeyDown } from '../../design-system/tab-keyboard-navigation';
 import type { SoapSectionKey, SoapSections } from '../../domain/models';
 import {
   canApproveAndFinalizeReport,
@@ -37,6 +39,7 @@ import { TranscriptEvidencePanel } from './TranscriptEvidencePanel';
 import {
   DEPARTMENT_LABELS,
   DIAGNOSIS_LABELS,
+  REPORT_TEMPLATE_LABELS,
   formatDurationMmSs,
   formatEncounterDateDisplay,
   formatTimeShort,
@@ -53,6 +56,7 @@ type MobileWorkbenchTab = 'report' | 'transcript' | 'lifecycle';
 export function ClinicalSessionDetailPage() {
   const { sessionId = '' } = useParams<{ sessionId: string }>();
   const services = useServices();
+  const isConnected = services.mode === 'connected';
   const { currentUser } = useAuth();
   const queryClient = useQueryClient();
   const location = useLocation();
@@ -65,6 +69,7 @@ export function ClinicalSessionDetailPage() {
   >({});
   const [activeSegmentId, setActiveSegmentId] = useState<string | null>(null);
   const [mobileTab, setMobileTab] = useState<MobileWorkbenchTab>('report');
+  const isDesktopWorkbench = useMediaQuery('(min-width: 1024px)');
   const [workflowStage, setWorkflowStage] = useState<3 | 4>(3);
   const [openApprovalOnEntry, setOpenApprovalOnEntry] = useState(false);
   const [isMutating, setIsMutating] = useState(false);
@@ -80,18 +85,20 @@ export function ClinicalSessionDetailPage() {
   const {
     data: bundle,
     isLoading,
+    isFetching,
     isError,
     error,
     refetch,
   } = useQuery({
     queryKey: ['session-review-bundle', sessionId],
-    queryFn: () => services.sessions.getSessionReviewBundle(sessionId),
+    queryFn: ({ signal }) => services.sessions.getSessionReviewBundle(sessionId, signal),
     enabled: sessionId.trim().length > 0,
   });
 
   const { data: allAuditEvents } = useQuery({
     queryKey: ['audit-events'],
     queryFn: () => services.admin.listAuditEvents(),
+    enabled: !isConnected,
   });
 
   const handleBundleUpdated = useCallback(
@@ -167,12 +174,16 @@ export function ClinicalSessionDetailPage() {
               Clinical Session Lookup Error
             </p>
             <h1 className="text-2xl font-bold text-[#0d4026] font-display">
-              Session {sessionId || 'Unknown'} could not be found
+              {isConnected
+                ? `Could not load clinical session ${sessionId}`
+                : `Session ${sessionId || 'Unknown'} could not be found`}
             </h1>
             <p className="text-sm text-[#242628]">
               {error instanceof Error
                 ? error.message
-                : 'The requested clinical encounter ID is not present in the active demonstration store.'}
+                : isConnected
+                  ? 'The clinical session is unavailable. Try loading it again.'
+                  : 'The requested clinical encounter ID is not present in the active demonstration store.'}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -201,7 +212,7 @@ export function ClinicalSessionDetailPage() {
   }
 
   const derived = deriveSessionDisplayState(session);
-  const canEdit = canSaveOrEditDraft(currentUser, session);
+  const canEdit = !isConnected && canSaveOrEditDraft(currentUser, session);
   const visibleWorkflowStage: 3 | 4 =
     session.review.status === 'approved_finalized' ? 4 : workflowStage;
   const canProceedToFinalize = Boolean(
@@ -551,7 +562,10 @@ export function ClinicalSessionDetailPage() {
       </nav>
 
       {/* Compact Parkview Emerald Encounter Header */}
-      <section className="rounded-[18px] overflow-hidden bg-[#00783c] text-white px-5 py-5 sm:px-7 sm:py-6 shadow-2xs relative">
+      <section
+        aria-labelledby="clinical-encounter-title"
+        className="rounded-[18px] overflow-hidden bg-[#00783c] text-white px-5 py-5 sm:px-7 sm:py-6 shadow-2xs relative"
+      >
         <div
           aria-hidden="true"
           className="pointer-events-none absolute right-[-36px] bottom-[-88px] w-56 h-56 rounded-full bg-[#f26b21]"
@@ -564,27 +578,43 @@ export function ClinicalSessionDetailPage() {
                 {session.id}
               </span>
               <span>·</span>
-              <span>{DEPARTMENT_LABELS[session.department]}</span>
-              <span>·</span>
+              {!isConnected && (
+                <>
+                  <span>{DEPARTMENT_LABELS[session.department]}</span>
+                  <span>·</span>
+                </>
+              )}
               <span>{formatEncounterDateDisplay(session.encounterDate)}</span>
-              <span>·</span>
-              <span>{formatDurationMmSs(session.capture.durationSeconds)} Audio</span>
-              <span>·</span>
-              <span>Synthetic Demo Record</span>
+              {!isConnected && (
+                <>
+                  <span>·</span>
+                  <span>{formatDurationMmSs(session.capture.durationSeconds)} Audio</span>
+                  <span>·</span>
+                  <span>Synthetic Demo Record</span>
+                </>
+              )}
             </div>
 
-            <h1 className="text-2xl sm:text-3xl font-bold text-white leading-tight font-display">
+            <h1
+              id="clinical-encounter-title"
+              className="text-2xl sm:text-3xl font-bold text-white leading-tight font-display"
+            >
               {session.patientName} — {session.visitType}
             </h1>
 
             <p className="text-xs sm:text-sm text-white/95 leading-relaxed">
-              Assigned Clinician: <strong>{session.assignedClinicianName}</strong> · Primary
-              Symptom: <strong>{session.primarySymptom}</strong> · Category:{' '}
-              <strong>{DIAGNOSIS_LABELS[session.diagnosisCategory]}</strong>
+              Assigned Clinician: <strong>{session.assignedClinicianName}</strong>
+              {!isConnected && (
+                <>
+                  {' '}· Primary Symptom: <strong>{session.primarySymptom}</strong> · Category:{' '}
+                  <strong>{DIAGNOSIS_LABELS[session.diagnosisCategory]}</strong> · Template:{' '}
+                  <strong>{REPORT_TEMPLATE_LABELS[session.templateId]}</strong>
+                </>
+              )}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className={isConnected ? 'hidden' : 'flex flex-wrap items-center gap-2 shrink-0'}>
             <ButtonLink
               to={`/clinician/sessions/${session.id}/summary`}
               variant="heroDark"
@@ -652,7 +682,11 @@ export function ClinicalSessionDetailPage() {
             </div>
 
             <p className="text-xs sm:text-sm text-[#242628] leading-relaxed">
-              {derived.code === 'CLARIFICATION_NEEDED' ||
+              {isConnected ? (
+                report
+                  ? 'Review the backend SOAP note against the visit transcript.'
+                  : 'Refresh this review to check for the latest transcript and SOAP draft.'
+              ) : derived.code === 'CLARIFICATION_NEEDED' ||
               derived.code === 'DRAFT_SAVED_NEEDS_CLARIFICATION' ? (
                 <>
                   This visit has{' '}
@@ -740,9 +774,11 @@ export function ClinicalSessionDetailPage() {
                 <span className="inline-flex items-center gap-1.5 font-bold text-[#00783c]">
                   <Info className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>
-                    {session.review.status === 'approved_finalized'
-                      ? 'Finalized Report · Read-Only'
-                      : 'Draft Not Yet Ready for Editing'}
+                    {isConnected
+                      ? 'Read-only review'
+                      : session.review.status === 'approved_finalized'
+                        ? 'Finalized Report · Read-Only'
+                        : 'Draft Not Yet Ready for Editing'}
                   </span>
                 </span>
               </div>
@@ -751,7 +787,7 @@ export function ClinicalSessionDetailPage() {
         </div>
       </Card>
 
-      {report && isPipelineBusy && (
+      {!isConnected && report && isPipelineBusy && (
         <ProcessingStatusPanel
           session={session}
           recording={bundle.recording}
@@ -764,7 +800,11 @@ export function ClinicalSessionDetailPage() {
       <div
         role="tablist"
         aria-label="Clinical review workbench panels"
-        className={`${visibleWorkflowStage === 3 ? 'flex' : 'hidden'} rounded-[12px] bg-[#edf5f0] p-1 border border-[#cde0d4] gap-1 max-w-3xl mx-auto w-full`}
+        aria-orientation="horizontal"
+        aria-hidden={isDesktopWorkbench || undefined}
+        tabIndex={-1}
+        onKeyDown={handleTabListKeyDown}
+        className={`${visibleWorkflowStage === 3 ? 'flex' : 'hidden'} rounded-[12px] bg-[#edf5f0] p-1 border border-[#cde0d4] gap-1 max-w-3xl mx-auto w-full lg:hidden`}
       >
         {(
           [
@@ -780,19 +820,19 @@ export function ClinicalSessionDetailPage() {
               id: 'transcript',
               label: `Transcript (${transcript?.segments.length ?? 0})`,
             },
-            {
-              id: 'lifecycle',
-              label: 'Pipeline & Status',
-            },
+            ...(!isConnected ? [{ id: 'lifecycle', label: 'Pipeline & Status' } as const] : []),
           ] as const
         ).map((tab) => {
           const isSelected = mobileTab === tab.id;
           return (
             <button
               key={tab.id}
+              id={`workbench-tab-${tab.id}`}
               type="button"
               role="tab"
               aria-selected={isSelected}
+              aria-controls={`workbench-panel-${tab.id}`}
+              tabIndex={isSelected ? 0 : -1}
               onClick={() => setMobileTab(tab.id)}
               className={`flex-1 py-2 px-2.5 rounded-[9px] text-xs font-bold transition-colors cursor-pointer ${
                 isSelected
@@ -807,12 +847,20 @@ export function ClinicalSessionDetailPage() {
       </div>
 
       {/* Main Two-Column Clinical Review Workbench Grid */}
-      <div className={`${visibleWorkflowStage === 3 ? 'grid' : 'hidden'} grid-cols-1 gap-6 items-start max-w-4xl mx-auto w-full`}>
+      <div
+        data-testid="clinical-review-split-layout"
+        className={`${visibleWorkflowStage === 3 ? 'grid' : 'hidden'} w-full min-w-0 grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]`}
+      >
         {/* Left Primary Column: Clarifications + Editable SOAP Report + Revision History */}
-        <div
+        <section
+          id="workbench-panel-report"
+          role={isDesktopWorkbench ? 'region' : 'tabpanel'}
+          aria-label={isDesktopWorkbench ? 'Report and clarifications panel' : undefined}
+          aria-labelledby={isDesktopWorkbench ? undefined : 'workbench-tab-report'}
+          hidden={isConnected && !isDesktopWorkbench && mobileTab !== 'report'}
           className={`min-w-0 space-y-6 ${
             mobileTab === 'report' ? 'block' : 'hidden'
-          }`}
+          } lg:block`}
         >
           {report && report.clarifications.length > 0 && (
             <ClarificationWorkbenchPanel
@@ -834,27 +882,38 @@ export function ClinicalSessionDetailPage() {
             />
           )}
 
+          {isConnected && bundle.reviewNotice && (
+            <Card tone="peach" padding="md">
+              <p className="text-sm">{bundle.reviewNotice}</p>
+            </Card>
+          )}
           {report && effectiveSoap ? (
-            <>
-              <SoapReportEditorPanel
-                session={session}
-                report={report}
-                derived={derived}
-                canEdit={canEdit}
-                draftSoap={effectiveSoap}
-                hasUnsavedSoapChanges={hasUnsavedSoapChanges}
-                isSaving={isMutating}
-                saveFeedback={saveFeedback}
-                activeSegmentId={activeSegmentId}
-                onSoapChange={handleSoapChange}
-                onResetSection={handleResetSection}
-                onSaveDraft={handleSaveDraft}
-                onRequestDiscardAll={() => setConfirmDiscardOpen(true)}
-                onSelectEvidenceSegment={(segId) => handleInspectSegment(segId)}
-                onClearFeedback={() => setSaveFeedback(null)}
-              />
-
-            </>
+            <SoapReportEditorPanel
+              session={session}
+              report={report}
+              derived={derived}
+              canEdit={canEdit}
+              connectedReadOnly={isConnected}
+              draftSoap={effectiveSoap}
+              hasUnsavedSoapChanges={hasUnsavedSoapChanges}
+              isSaving={isMutating}
+              saveFeedback={saveFeedback}
+              activeSegmentId={activeSegmentId}
+              onSoapChange={handleSoapChange}
+              onResetSection={handleResetSection}
+              onSaveDraft={handleSaveDraft}
+              onRequestDiscardAll={() => setConfirmDiscardOpen(true)}
+              onSelectEvidenceSegment={(segId) => handleInspectSegment(segId)}
+              onClearFeedback={() => setSaveFeedback(null)}
+            />
+          ) : isConnected ? (
+            <Card padding="md" className="space-y-3">
+              <h2 className="text-lg font-bold text-[#0d4026]">SOAP draft unavailable</h2>
+              <p className="text-sm text-[#495057]">There is no SOAP draft available for this review yet.</p>
+              <Button variant="secondary" size="sm" disabled={isFetching} onClick={() => void refetch()}>
+                {isFetching ? 'Refreshing review…' : 'Refresh review'}
+              </Button>
+            </Card>
           ) : (
             <ProcessingStatusPanel
               session={session}
@@ -863,33 +922,53 @@ export function ClinicalSessionDetailPage() {
               onBundleUpdated={handleBundleUpdated}
             />
           )}
-        </div>
+        </section>
 
         {/* Right Secondary Column: Interactive Transcript & Pipeline Status */}
         <div
           className={`min-w-0 space-y-6 ${
             mobileTab === 'transcript' || mobileTab === 'lifecycle' ? 'block' : 'hidden'
-          }`}
+          } lg:block`}
         >
           {/* Transcript & Evidence Panel */}
-          <div className={mobileTab === 'lifecycle' ? 'hidden' : 'block'}>
+          <section
+            id="workbench-panel-transcript"
+            role={isDesktopWorkbench ? 'region' : 'tabpanel'}
+            aria-label={isDesktopWorkbench ? 'Transcript evidence panel' : undefined}
+            aria-labelledby={isDesktopWorkbench ? undefined : 'workbench-tab-transcript'}
+            hidden={isConnected && !isDesktopWorkbench && mobileTab !== 'transcript'}
+            className={`${mobileTab === 'lifecycle' ? 'hidden' : 'block'} lg:block`}
+          >
             <TranscriptEvidencePanel
               session={session}
               transcript={transcript}
+              isConnected={isConnected}
               report={report}
               activeSegmentId={activeSegmentId}
               onSelectSegment={(segId) => setActiveSegmentId(segId)}
             />
-          </div>
+            {isConnected && !transcript && (
+              <Button variant="secondary" size="sm" className="mt-3" disabled={isFetching} onClick={() => void refetch()}>
+                {isFetching ? 'Refreshing transcript…' : 'Refresh transcript'}
+              </Button>
+            )}
+          </section>
 
-          {/* Processing Pipeline Stages */}
-          <div className={mobileTab === 'transcript' ? 'hidden' : 'block'}>
-            <SessionPipelineStages session={session} />
-          </div>
+          {!isConnected && (
+            <section
+              id="workbench-panel-lifecycle"
+              role={isDesktopWorkbench ? 'region' : 'tabpanel'}
+              aria-label={isDesktopWorkbench ? 'Processing pipeline status panel' : undefined}
+              aria-labelledby={isDesktopWorkbench ? undefined : 'workbench-tab-lifecycle'}
+              className={`${mobileTab === 'transcript' ? 'hidden' : 'block'} lg:block`}
+            >
+              <SessionPipelineStages session={session} />
+            </section>
+          )}
         </div>
       </div>
 
-      {visibleWorkflowStage === 3 && report && (
+      {!isConnected && visibleWorkflowStage === 3 && report && (
         <Card padding="md" className="max-w-4xl mx-auto w-full border-t-4 border-t-[#00783c]">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1">

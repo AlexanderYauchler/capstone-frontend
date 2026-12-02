@@ -33,6 +33,7 @@ import { Card } from '../../design-system/components/Card';
 import { Dialog } from '../../design-system/components/Dialog';
 import { StatusBadge } from '../../design-system/components/StatusBadge';
 import { ROLE_WORKSPACE_LABELS } from '../../design-system/layouts/Sidebar';
+import { handleTabListKeyDown } from '../../design-system/tab-keyboard-navigation';
 import type {
   ClinicalSession,
   DepartmentId,
@@ -55,6 +56,9 @@ import {
 } from './audio-capture-utils';
 import {
   CAPTURE_ORIGIN_LABELS,
+  DEPARTMENT_LABELS,
+  DIAGNOSIS_LABELS,
+  REPORT_TEMPLATE_LABELS,
   formatDurationMmSs,
   formatTimeShort,
 } from './session-formatters';
@@ -1435,12 +1439,18 @@ export function ClinicalRecordingStudio({ defaultMode = 'microphone', initialSes
               <div
                 role="tablist"
                 aria-label="Audio capture method"
+                aria-orientation="horizontal"
+                tabIndex={-1}
+                onKeyDown={handleTabListKeyDown}
                 className="inline-flex rounded-[10px] bg-[#edf5f0] p-1 border border-[#cde0d4] gap-1"
               >
                 <button
+                  id="capture-method-tab-microphone"
                   type="button"
                   role="tab"
                   aria-selected={captureMode === 'microphone'}
+                  aria-controls="capture-method-panel-microphone"
+                  tabIndex={captureMode === 'microphone' ? 0 : -1}
                   disabled={
                     studioStage === 'recording' ||
                     studioStage === 'paused' ||
@@ -1460,9 +1470,12 @@ export function ClinicalRecordingStudio({ defaultMode = 'microphone', initialSes
                   <span>Microphone</span>
                 </button>
                 <button
+                  id="capture-method-tab-upload"
                   type="button"
                   role="tab"
                   aria-selected={captureMode === 'upload'}
+                  aria-controls="capture-method-panel-upload"
+                  tabIndex={captureMode === 'upload' ? 0 : -1}
                   disabled={
                     studioStage === 'recording' ||
                     studioStage === 'paused' ||
@@ -1484,9 +1497,88 @@ export function ClinicalRecordingStudio({ defaultMode = 'microphone', initialSes
               </div>
             </div>
 
+            <section
+              aria-labelledby="selected-encounter-details-heading"
+              className="rounded-[12px] border border-[#cde0d4] bg-[#f7f8f8]/75 p-3.5 sm:p-4 space-y-3"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h3
+                    id="selected-encounter-details-heading"
+                    className="text-sm font-bold text-[#0d4026] font-display"
+                  >
+                    Selected encounter details
+                  </h3>
+                  <p className="text-xs text-[#495057]">
+                    Confirmed with recording consent. Return to Patient &amp; consent to review the
+                    linked encounter.
+                  </p>
+                </div>
+                <StatusBadge tone="neutral">Read-only while recording</StatusBadge>
+              </div>
+
+              <dl
+                data-testid="recording-encounter-details-grid"
+                className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3"
+              >
+                <div className="min-w-0 rounded-[8px] bg-white px-3 py-2 border border-[#e4ece7]">
+                  <dt className="text-[11px] font-bold uppercase tracking-wider text-[#495057]">
+                    Patient
+                  </dt>
+                  <dd className="truncate text-sm font-semibold text-[#0d4026]">
+                    {selectedPatient.displayName}
+                  </dd>
+                </div>
+                <div className="min-w-0 rounded-[8px] bg-white px-3 py-2 border border-[#e4ece7]">
+                  <dt className="text-[11px] font-bold uppercase tracking-wider text-[#495057]">
+                    Department
+                  </dt>
+                  <dd className="text-sm font-semibold text-[#0d4026]">
+                    {DEPARTMENT_LABELS[selectedDepartment]}
+                  </dd>
+                </div>
+                <div className="min-w-0 rounded-[8px] bg-white px-3 py-2 border border-[#e4ece7]">
+                  <dt className="text-[11px] font-bold uppercase tracking-wider text-[#495057]">
+                    Encounter type
+                  </dt>
+                  <dd className="text-sm font-semibold text-[#0d4026] break-words">
+                    {visitType.trim() || 'Follow-up consultation'}
+                  </dd>
+                </div>
+                <div className="min-w-0 rounded-[8px] bg-white px-3 py-2 border border-[#e4ece7]">
+                  <dt className="text-[11px] font-bold uppercase tracking-wider text-[#495057]">
+                    Clinical category
+                  </dt>
+                  <dd className="text-sm font-semibold text-[#0d4026]">
+                    {DIAGNOSIS_LABELS[diagnosisCategory]}
+                  </dd>
+                </div>
+                <div className="min-w-0 rounded-[8px] bg-white px-3 py-2 border border-[#e4ece7]">
+                  <dt className="text-[11px] font-bold uppercase tracking-wider text-[#495057]">
+                    Primary symptom
+                  </dt>
+                  <dd className="text-sm font-semibold text-[#0d4026]">{primarySymptom}</dd>
+                </div>
+                <div className="min-w-0 rounded-[8px] bg-white px-3 py-2 border border-[#e4ece7]">
+                  <dt className="text-[11px] font-bold uppercase tracking-wider text-[#495057]">
+                    Documentation template
+                  </dt>
+                  <dd className="text-sm font-semibold text-[#0d4026]">
+                    {REPORT_TEMPLATE_LABELS[templateId]}
+                  </dd>
+                </div>
+              </dl>
+            </section>
+
             {/* TAB 1: LIVE MICROPHONE RECORDING */}
-            {captureMode === 'microphone' && (
-              <div className="space-y-5">
+            <div
+              id="capture-method-panel-microphone"
+              role="tabpanel"
+              aria-labelledby="capture-method-tab-microphone"
+              tabIndex={0}
+              hidden={captureMode !== 'microphone'}
+              className="space-y-5"
+            >
                 {/* Microphone Selector & Format Capabilities Row */}
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5 items-end">
                   <div className="sm:col-span-8 space-y-1.5">
@@ -1749,12 +1841,17 @@ export function ClinicalRecordingStudio({ defaultMode = 'microphone', initialSes
                     )}
                   </div>
                 </div>
-              </div>
-            )}
+            </div>
 
             {/* TAB 2: UPLOAD CONSENTED AUDIO FILE */}
-            {captureMode === 'upload' && (
-              <div className="space-y-4">
+            <div
+              id="capture-method-panel-upload"
+              role="tabpanel"
+              aria-labelledby="capture-method-tab-upload"
+              tabIndex={0}
+              hidden={captureMode !== 'upload'}
+              className="space-y-4"
+            >
                 <div className="rounded-[14px] border-2 border-dashed border-[#00783c]/45 bg-[#edf5f0]/50 p-5 space-y-3">
                   <div className="flex items-start gap-3">
                     <FileAudio
@@ -1827,8 +1924,7 @@ export function ClinicalRecordingStudio({ defaultMode = 'microphone', initialSes
                     </label>
                   )}
                 </div>
-              </div>
-            )}
+            </div>
 
             {/* UPLOADING PROGRESS PANEL */}
             {studioStage === 'uploading' && (

@@ -1381,6 +1381,7 @@ export function createDemoServices(store: DemoStore): ICoSignServices {
               ) ?? {
                 id: `patient-${trimmedPatientId}`,
                 displayName: trimmedPatientId,
+                email: `${trimmedPatientId}@northfield-demo.org`,
                 role: 'patient',
                 title: 'Patient Portal Member',
                 organizationName: 'Northfield Primary Care',

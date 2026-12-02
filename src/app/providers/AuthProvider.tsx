@@ -13,8 +13,10 @@ import { useServiceContext } from './ServiceProvider';
 
 export interface AuthContextValue {
   readonly currentUser: User;
+  readonly isAuthenticated: boolean;
   readonly demoUsers: readonly User[];
   readonly switchDemoRole: (role: UserRole) => Promise<User>;
+  readonly signOut: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -37,7 +39,6 @@ export function AuthProvider({
     getActiveDemoRole,
     getActiveDemoRole,
   );
-  // Connected mode: the API decides who we are, and its user id must match the visit's clinician.
   const { data: connectedUser } = useQuery({
     queryKey: ['current-user'],
     queryFn: () => services.auth.getCurrentUser(),
@@ -45,7 +46,9 @@ export function AuthProvider({
     staleTime: Infinity,
   });
 
-  const currentUser = (!isDemoMode && connectedUser) || resolveUserForRole(activeRole);
+  // Connected mode: the API decides who we are, and its user id must match the visit's clinician.
+  const currentUser = (!isDemoMode && connectedUser) || resolveUserForRole(activeRole ?? 'clinician');
+  const isAuthenticated = isDemoMode ? activeRole !== null : true;
 
   const switchDemoRole = useCallback(
     async (role: UserRole): Promise<User> => {
@@ -57,12 +60,19 @@ export function AuthProvider({
     [queryClient, services.auth],
   );
 
+  const signOut = useCallback(async (): Promise<void> => {
+    await services.auth.signOut();
+    queryClient.clear();
+  }, [queryClient, services.auth]);
+
   return (
     <AuthContext.Provider
       value={{
         currentUser,
+        isAuthenticated,
         demoUsers: DEMO_USERS,
         switchDemoRole,
+        signOut,
       }}
     >
       {children}

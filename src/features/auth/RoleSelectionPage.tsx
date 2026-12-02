@@ -1,598 +1,399 @@
-import { useNavigate } from 'react-router';
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useNavigate } from "react-router";
 import {
-  Activity,
   ArrowRight,
+  BarChart3,
   CheckCircle2,
-  ClipboardCheck,
-  FileHeart,
-  Info,
-  Mic,
+  Eye,
+  EyeOff,
+  FileText,
+  LockKeyhole,
+  Mail,
   ShieldCheck,
-  Sparkles,
   Stethoscope,
-} from 'lucide-react';
-import type { ReactNode } from 'react';
-import { useAuth } from '../../app/providers/AuthProvider';
-import { Button } from '../../design-system/components/Button';
-import { ParkviewSpecialistCard } from '../../design-system/components/Card';
-import { AppShell } from '../../design-system/layouts/AppShell';
-import type { UserRole } from '../../domain/models';
+  UserRoundCog,
+} from "lucide-react";
+import { useAuth } from "../../app/providers/AuthProvider";
+import { Button } from "../../design-system/components/Button";
+import { AppShell } from "../../design-system/layouts/AppShell";
+import type { UserRole } from "../../domain/models";
 
-interface RoleCardConfig {
+interface DemoAccessOption {
   readonly role: UserRole;
-  readonly personaName: string;
-  readonly personaTitle: string;
   readonly title: string;
   readonly description: string;
-  readonly highlights: readonly string[];
-  readonly ctaLabel: string;
   readonly destination: string;
-  readonly buttonVariant: 'primary' | 'secondary';
-  readonly headerVisual: ReactNode;
+  readonly icon: ReactNode;
 }
 
-const ROLE_CARDS: readonly RoleCardConfig[] = [
+const DEMO_ACCESS_OPTIONS: readonly DemoAccessOption[] = [
   {
-    role: 'clinician',
-    personaName: 'Dr. Jordan Lee · Primary Care',
-    personaTitle: 'Attending Physician · Primary Care',
-    title: 'Clinician',
-    description:
-      'Review morning clinical sessions, inspect transcript-linked clarification prompts, and manage structured SOAP visit documentation.',
-    highlights: [
-      '8 synthetic visits on Oct 6, 2026 queue · 2 ready for review',
-      '1 visit flagged for clinical clarification before sign-off',
-    ],
-    ctaLabel: 'Continue as Clinician',
-    destination: '/clinician/dashboard',
-    buttonVariant: 'primary',
-    headerVisual: (
-      <div className="w-full h-full bg-[#00783c] p-5 flex flex-col justify-between relative overflow-hidden">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-8 -bottom-12 w-36 h-36 rounded-full bg-[#f26b21]"
-        />
-        <div className="flex items-center justify-between relative z-10">
-          <span className="px-2.5 py-1 rounded-full bg-[#0d4026]/80 text-[#c8f59b] text-[10px] font-bold uppercase tracking-wider">
-            Attending Physician
-          </span>
-          <div className="w-10 h-10 rounded-full bg-white/95 text-[#00783c] flex items-center justify-center shadow-xs">
-            <Stethoscope className="w-5 h-5" aria-hidden="true" />
-          </div>
-        </div>
-        <div className="relative z-10 text-white">
-          <p className="text-[11px] font-semibold text-white/85">Active Queue · Oct 6</p>
-          <p className="text-base font-bold font-display">Dr. Jordan Lee, MD</p>
-        </div>
-      </div>
-    ),
+    role: "clinician",
+    title: "Clinician",
+    description: "Review visits and clinical documentation.",
+    destination: "/clinician/dashboard",
+    icon: <Stethoscope className="h-5 w-5" aria-hidden="true" />,
   },
   {
-    role: 'patient',
-    personaName: 'Alex Morgan · Patient Portal',
-    personaTitle: 'Patient Portal Member',
-    title: 'Patient',
-    description:
-      'Read plain-language visit summaries, medication instructions, and care timelines after clinician review and release.',
-    highlights: [
-      '2 released synthetic visit reports available to read',
-      'Unreleased drafts are excluded from the patient view',
-    ],
-    ctaLabel: 'Continue as Patient',
-    destination: '/patient',
-    buttonVariant: 'primary',
-    headerVisual: (
-      <div className="w-full h-full bg-[#feede0] p-5 flex flex-col justify-between relative overflow-hidden border-b border-[#fcd3ba]">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-8 -bottom-12 w-36 h-36 rounded-full bg-[#f26b21]/90"
-        />
-        <div className="flex items-center justify-between relative z-10">
-          <span className="px-2.5 py-1 rounded-full bg-[#0d4026] text-white text-[10px] font-bold uppercase tracking-wider">
-            Patient Care Portal
-          </span>
-          <div className="w-10 h-10 rounded-full bg-white text-[#f26b21] border border-[#056233]/30 flex items-center justify-center shadow-xs">
-            <FileHeart className="w-5 h-5" aria-hidden="true" />
-          </div>
-        </div>
-        <div className="relative z-10 text-[#0d4026]">
-          <p className="text-[11px] font-semibold text-[#495057]">Released Care Summaries</p>
-          <p className="text-base font-bold font-display">Alex Morgan</p>
-        </div>
-      </div>
-    ),
+    role: "patient",
+    title: "Patient",
+    description: "View released reports and care instructions.",
+    destination: "/patient",
+    icon: <FileText className="h-5 w-5" aria-hidden="true" />,
   },
   {
-    role: 'analyst',
-    personaName: 'Sam Rivera · Population Health',
-    personaTitle: 'Clinical Quality & Population Analyst',
-    title: 'Analyst',
-    description:
-      'Explore aggregate synthetic clinical cohorts, symptom trends, and monthly documentation throughput with small-cell suppression.',
-    highlights: [
-      '240 synthetic September cohort encounters',
-      'Automatic < 5 small-cell suppression in aggregate views',
-    ],
-    ctaLabel: 'Explore analyst view',
-    destination: '/analyst/analytics?view=cohort',
-    buttonVariant: 'secondary',
-    headerVisual: (
-      <div className="w-full h-full bg-[#edf5f0] p-5 flex flex-col justify-between relative overflow-hidden border-b border-[#cde0d4]">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-8 -bottom-12 w-36 h-36 rounded-full bg-[#02754b]/20"
-        />
-        <div className="flex items-center justify-between relative z-10">
-          <span className="px-2.5 py-1 rounded-full bg-[#02754b] text-white text-[10px] font-bold uppercase tracking-wider">
-            Aggregate Analytics
-          </span>
-          <div className="w-10 h-10 rounded-full bg-white text-[#02754b] border border-[#056233]/30 flex items-center justify-center shadow-xs">
-            <Activity className="w-5 h-5" aria-hidden="true" />
-          </div>
-        </div>
-        <div className="relative z-10 text-[#0d4026]">
-          <p className="text-[11px] font-semibold text-[#495057]">Quality & Cohort Insights</p>
-          <p className="text-base font-bold font-display">Sam Rivera, MPH</p>
-        </div>
-      </div>
-    ),
+    role: "admin",
+    title: "Administrator",
+    description: "Inspect access scopes and activity logs.",
+    destination: "/admin?tab=overview",
+    icon: <UserRoundCog className="h-5 w-5" aria-hidden="true" />,
   },
   {
-    role: 'admin',
-    personaName: 'Taylor Brooks · Governance',
-    personaTitle: 'Clinical Workspace Administrator',
-    title: 'Administrator',
-    description:
-      'Preview intended role access scopes, inspect demonstration activity logs, and review workspace capture defaults.',
-    highlights: [
-      'Simulated role matrix across 4 healthcare personas',
-      'Activity log preview for edits, approvals & releases',
-    ],
-    ctaLabel: 'Explore administrator view',
-    destination: '/admin?tab=overview',
-    buttonVariant: 'secondary',
-    headerVisual: (
-      <div className="w-full h-full bg-[#0d4026] p-5 flex flex-col justify-between relative overflow-hidden">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-8 -bottom-12 w-36 h-36 rounded-full bg-[#00783c]"
-        />
-        <div className="flex items-center justify-between relative z-10">
-          <span className="px-2.5 py-1 rounded-full bg-white/15 text-[#c8f59b] text-[10px] font-bold uppercase tracking-wider">
-            Workspace Administration
-          </span>
-          <div className="w-10 h-10 rounded-full bg-white text-[#0d4026] flex items-center justify-center shadow-xs">
-            <ShieldCheck className="w-5 h-5" aria-hidden="true" />
-          </div>
-        </div>
-        <div className="relative z-10 text-white">
-          <p className="text-[11px] font-semibold text-white/80">Configuration & Activity</p>
-          <p className="text-base font-bold font-display">Taylor Brooks</p>
-        </div>
-      </div>
-    ),
+    role: "analyst",
+    title: "Analyst",
+    description: "Explore cohort trends and operational insights.",
+    destination: "/analyst/analytics?view=cohort",
+    icon: <BarChart3 className="h-5 w-5" aria-hidden="true" />,
   },
 ] as const;
 
-const QUICK_LINK_PILLS: readonly {
-  readonly label: string;
-  readonly role: UserRole;
-  readonly destination: string;
-}[] = [
-  {
-    label: 'Clinician Command Center',
-    role: 'clinician',
-    destination: '/clinician/dashboard',
-  },
-  {
-    label: 'Clinical Sessions Directory',
-    role: 'clinician',
-    destination: '/clinician/sessions',
-  },
-  {
-    label: 'Priority Clarification Review (CS-1042)',
-    role: 'clinician',
-    destination: '/clinician/sessions/CS-1042',
-  },
-  {
-    label: 'Patient Care Portal',
-    role: 'patient',
-    destination: '/patient/reports',
-  },
-  {
-    label: 'Population Cohort Analytics',
-    role: 'analyst',
-    destination: '/analyst/analytics?view=cohort',
-  },
-  {
-    label: 'Monthly Documentation Analytics',
-    role: 'clinician',
-    destination: '/clinician/analytics?view=monthly',
-  },
-  {
-    label: 'Administration & Activity Log',
-    role: 'admin',
-    destination: '/admin?tab=audit',
-  },
-];
+interface FormErrors {
+  email?: string;
+  password?: string;
+}
+
+function validateEmail(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
 
 export function RoleSelectionPage() {
   const { switchDemoRole } = useAuth();
   const navigate = useNavigate();
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [errors, setErrors] = useState<FormErrors>({});
+  const [signInNotice, setSignInNotice] = useState<string | null>(null);
 
   const handleSelectRole = async (role: UserRole, destination: string) => {
     await switchDemoRole(role);
     void navigate(destination);
   };
 
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const nextErrors: FormErrors = {};
+    const normalizedEmail = email.trim();
+
+    if (!normalizedEmail) {
+      nextErrors.email = "Enter your email address.";
+    } else if (!validateEmail(normalizedEmail)) {
+      nextErrors.email =
+        "Enter a valid email address, such as name@example.com.";
+    }
+
+    if (!password) {
+      nextErrors.password = "Enter your password.";
+    }
+
+    setErrors(nextErrors);
+    setSignInNotice(null);
+
+    if (nextErrors.email) {
+      emailRef.current?.focus();
+      return;
+    }
+    if (nextErrors.password) {
+      passwordRef.current?.focus();
+      return;
+    }
+
+    setSignInNotice(
+      "Production sign-in is unavailable. No credentials were sent; choose a demo workspace below.",
+    );
+  };
+
   return (
     <AppShell variant="login">
-      {/* =====================================================================
-          SECTION 1: Hero Composition
-          White upper canvas transitioning into warm peach (#feede0) lower band,
-          inset 24px #00783c emerald container, sunset-orange #f26b21 geometric
-          arc, and overlapping 16px elevated system architecture card.
-          ===================================================================== */}
-      <section
-        aria-labelledby="hero-heading"
-        className="relative overflow-hidden pt-5 sm:pt-8 pb-10 sm:pb-14"
-        style={{
-          background:
-            'linear-gradient(180deg, #ffffff 0%, #ffffff 70%, #feede0 70%, #feede0 100%)',
-        }}
-      >
-        {/* Decorative Sunset-Orange Geometric Arc on Right */}
-        <div
-          aria-hidden="true"
-          className="hidden lg:block pointer-events-none absolute right-[-110px] top-[14px] w-[590px] h-[590px] rounded-full bg-[#f26b21]"
-        />
+      <div className="bg-[#f7f8f8] px-4 py-5 sm:px-8 sm:py-6 lg:py-7">
+        <div className="mx-auto grid w-full max-w-[1180px] overflow-hidden rounded-[22px] border border-[#cde0d4] bg-white shadow-[0_24px_70px_-34px_rgba(13,64,38,0.45)] lg:min-h-[620px] lg:grid-cols-[minmax(0,1.05fr)_minmax(440px,0.95fr)]">
+          <section
+            aria-labelledby="login-brand-heading"
+            className="relative overflow-hidden bg-[#00783c] px-6 py-7 text-white sm:px-10 sm:py-9 lg:px-12 lg:py-11"
+          >
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-48 -right-40 h-60 w-60 rounded-full bg-[#f26b21] lg:-bottom-52 lg:-right-40 lg:h-[340px] lg:w-[340px]"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-40 -right-28 h-44 w-44 rounded-full border-[24px] border-white/10 lg:-bottom-28 lg:-right-14 lg:h-56 lg:w-56 lg:border-[30px]"
+            />
 
-        <div className="max-w-[1320px] mx-auto px-4 sm:px-8 relative z-10">
-          <div className="relative grid grid-cols-1 lg:grid-cols-12 items-center">
-            {/* Inset 24px Rounded Emerald Hero Container */}
-            <div className="min-w-0 lg:col-span-11 bg-[#00783c] rounded-[24px] px-5 py-8 sm:px-12 sm:py-14 lg:py-16 lg:pr-[430px] text-white shadow-xs relative overflow-hidden">
-              {/* Mobile/Tablet Decorative Orange Corner Arc */}
-              <div
-                aria-hidden="true"
-                className="lg:hidden pointer-events-none absolute -right-14 -bottom-16 w-44 h-44 rounded-full bg-[#f26b21]"
-              />
-
-              <div className="relative z-10 max-w-xl space-y-4">
-                <div className="inline-flex flex-wrap items-center gap-2 px-3 py-1 rounded-full bg-[#0d4026]/75 border border-white/20 text-[11px] font-bold tracking-wider uppercase text-[#c8f59b]">
-                  <Sparkles className="w-3.5 h-3.5 text-[#7dc242] shrink-0" aria-hidden="true" />
-                  <span>A Human View of Clinical Care</span>
-                </div>
-
-                <h1
-                  id="hero-heading"
-                  className="text-3xl sm:text-5xl lg:text-[48px] font-bold tracking-tight leading-[1.08] text-white font-display"
-                >
-                  Connected care. Clear documentation.
-                </h1>
-
-                <p className="text-[15.5px] sm:text-[18px] text-white/95 leading-relaxed font-normal">
-                  Where medical expertise meets real human connection. Capture the visit, resolve
-                  uncertainty with transcript provenance, and share a clear clinician-approved
-                  report.
+            <div className="relative z-10">
+              <div className="max-w-xl">
+                <p className="mb-3 text-xs font-bold uppercase tracking-[0.18em] text-[#c8f59b]">
+                  Clinical documentation, centered on care
                 </p>
-
-                <div className="pt-2 flex flex-wrap items-center gap-4">
-                  <Button
-                    variant="heroDark"
-                    size="lg"
-                    onClick={() => {
-                      void handleSelectRole('clinician', '/clinician/dashboard');
-                    }}
-                  >
-                    Enter Clinician Workspace
-                  </Button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void handleSelectRole('patient', '/patient');
-                    }}
-                    className="inline-flex items-center gap-2 text-sm font-bold text-white hover:text-[#d2f7b5] underline underline-offset-4 cursor-pointer px-2 py-2"
-                  >
-                    <span>Open Patient Care Portal</span>
-                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                  </button>
-                </div>
+                <h1
+                  id="login-brand-heading"
+                  className="text-[34px] font-bold leading-[1.05] text-white sm:text-[44px] lg:text-[52px]"
+                >
+                  <span className="block">Less paperwork.</span>
+                  <span className="block">More patient care.</span>
+                </h1>
+                <p className="mt-4 max-w-lg text-[15px] leading-relaxed text-white/90 sm:text-base">
+                  CoSign brings consented capture, evidence-backed clinical
+                  review, and clear patient-ready documentation into one focused
+                  workflow.
+                </p>
               </div>
-            </div>
-
-            {/* Overlapping Right-Hand 16px Rounded Visual Card
-                Accurately describes intended architecture & synthetic demo data */}
-            <div className="min-w-0 mt-6 lg:mt-0 lg:col-span-5 lg:col-start-8 lg:absolute lg:right-0 lg:top-1/2 lg:-translate-y-1/2 lg:w-[455px] z-20">
-              <div className="rounded-[16px] bg-[#f4dfcd] border-2 border-white/85 shadow-[0_24px_48px_-12px_rgba(0,0,0,0.42)] overflow-hidden">
-                {/* Warm Editorial Header */}
-                <div className="relative bg-gradient-to-br from-[#edd2ba] via-[#e6c3a5] to-[#dca982] p-5 sm:p-6 pb-5">
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0d4026] text-white text-[11px] font-bold tracking-wide">
-                      <span className="w-2 h-2 rounded-full bg-[#7dc242]" />
-                      INTENDED CLINICAL AI ARCHITECTURE
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0d4026] bg-white/90 px-2.5 py-1 rounded-md">
-                      <Info className="w-3 h-3 text-[#00783c]" aria-hidden="true" />
-                      Synthetic Demo Mode
-                    </span>
-                  </div>
-
-                  {/* Architecture & Demo Overview Card */}
-                  <div className="bg-white/95 rounded-[12px] p-4 shadow-xs border border-[#056233]/20 space-y-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-[#00783c] text-white flex items-center justify-center font-bold text-xs shrink-0">
-                          NPC
-                        </div>
-                        <div>
-                          <p className="text-[11px] font-bold uppercase tracking-wider text-[#00783c]">
-                            Northfield Primary Care (Fictional Clinic)
-                          </p>
-                          <h2 className="text-[15px] font-bold text-[#0d4026] font-display">
-                            Clinician-in-the-Loop Documentation
-                          </h2>
-                          <p className="text-xs text-[#495057]">
-                            Reference Date: Oct 6, 2026 · Simulated Role Switcher
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Accurate Demo & Architecture Metrics */}
-                    <div className="grid grid-cols-3 gap-2 pt-0.5">
-                      <div className="bg-[#edf5f0] rounded-[8px] p-2.5 border border-[#cde0d4] text-center">
-                        <p className="text-lg font-bold text-[#0d4026] font-display tabular-nums leading-none">
-                          8
-                        </p>
-                        <p className="text-[10.5px] font-semibold text-[#495057] mt-1">
-                          Oct 6 Demo Visits
-                        </p>
-                      </div>
-                      <div className="bg-[#feede0] rounded-[8px] p-2.5 border border-[#f7be97] text-center">
-                        <p className="text-lg font-bold text-[#9a4406] font-display tabular-nums leading-none">
-                          4 Roles
-                        </p>
-                        <p className="text-[10.5px] font-semibold text-[#9a4406] mt-1">
-                          Simulated Views
-                        </p>
-                      </div>
-                      <div className="bg-[#edf5f0] rounded-[8px] p-2.5 border border-[#cde0d4] text-center">
-                        <p className="text-lg font-bold text-[#00783c] font-display tabular-nums leading-none">
-                          &lt; 5
-                        </p>
-                        <p className="text-[10.5px] font-semibold text-[#495057] mt-1">
-                          Small-Cell Rule
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="bg-[#f7f8f8] rounded-[8px] px-3 py-2 border border-[#d5e0db] text-[11.5px] text-[#242628] leading-snug">
-                      <strong className="text-[#0d4026]">Synthetic Demonstration Data:</strong>{' '}
-                      Role selection below is a client-side simulation using fictional records.
-                      Backend authentication and compliance controls are planned for future
-                      integration.
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-[#0d4026]">
-                      <span className="inline-flex items-center gap-1">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-[#00783c]" aria-hidden="true" />
-                        In-Memory Demo Audio Design
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <ShieldCheck className="w-3.5 h-3.5 text-[#00783c]" aria-hidden="true" />
-                        Service-Layer Architecture
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Card Bottom Strip */}
-                <div className="bg-[#0d4026] text-white px-5 py-3 flex items-center justify-between text-xs">
-                  <span className="font-semibold text-white/90">
-                    Care first. Documentation follows.
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void handleSelectRole('clinician', '/clinician/dashboard')
-                    }
-                    className="inline-flex items-center gap-1 font-bold text-[#a3e668] hover:underline cursor-pointer"
+              <div className="mt-7 hidden max-w-[430px] space-y-2.5 lg:block">
+                {[
+                  "Transcript-linked evidence for clinician review",
+                  "Explicit clarification and approval checkpoints",
+                  "Patient reports released only after sign-off",
+                ].map((item) => (
+                  <div
+                    key={item}
+                    className="flex items-center gap-3 text-sm font-semibold text-white/95"
                   >
-                    <span>Open Clinician Desk</span>
-                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* =====================================================================
-          SECTION 2: Warm Peach (#feede0) "Resources and quick links" Band
-          Features left visual workflow card with sunset-orange #f26b21 circle accent
-          and right cluster of solid #00783c green action pills with sliding arrows.
-          ===================================================================== */}
-      <section
-        aria-labelledby="quick-links-heading"
-        className="bg-[#feede0] py-12 sm:py-16 relative overflow-hidden border-b border-[#fcd3ba]/70"
-      >
-        {/* Left Decorative Orange Semi-Circle */}
-        <div
-          aria-hidden="true"
-          className="hidden md:block pointer-events-none absolute -left-24 bottom-[-90px] w-[400px] h-[400px] rounded-full bg-[#f26b21]"
-        />
-
-        <div className="max-w-[1320px] mx-auto px-4 sm:px-8 relative z-10">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-            {/* Left Framed Clinical Lifecycle Card */}
-            <div className="min-w-0 lg:col-span-5">
-              <div className="bg-white rounded-[16px] p-6 sm:p-7 shadow-[0_20px_42px_-16px_rgba(13,64,38,0.26)] border border-[#056233]/20 space-y-4">
-                <div className="flex items-center justify-between border-b border-[#e5ece8] pb-3.5">
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-[#00783c]">
-                      Three-Stage Clinical Workflow Design
-                    </p>
-                    <h3 className="text-lg sm:text-xl font-bold text-[#0d4026] font-display mt-0.5">
-                      How CoSign Structures Every Visit
-                    </h3>
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#0d4026]/65">
+                      <CheckCircle2
+                        className="h-4 w-4 text-[#a3e668]"
+                        aria-hidden="true"
+                      />
+                    </span>
+                    <span>{item}</span>
                   </div>
-                  <div className="w-10 h-10 rounded-full bg-[#feede0] border border-[#f26b21]/40 flex items-center justify-center text-[#f26b21] shrink-0">
-                    <ClipboardCheck className="w-5 h-5" aria-hidden="true" />
-                  </div>
-                </div>
-
-                <ol className="space-y-3.5 text-sm">
-                  <li className="flex items-start gap-3">
-                    <span className="w-6 h-6 rounded-full bg-[#00783c] text-white font-bold text-xs flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
-                      01
-                    </span>
-                    <div>
-                      <p className="font-bold text-[#0d4026]">
-                        Consented Capture &amp; Speaker Attribution
-                      </p>
-                      <p className="text-xs text-[#495057] mt-0.5 leading-relaxed">
-                        Designed for consented visit recording and speaker-attributed transcripts
-                        without persisting raw audio blobs to browser storage.
-                      </p>
-                    </div>
-                  </li>
-                  <li className="flex items-start gap-3">
-                    <span className="w-6 h-6 rounded-full bg-[#00783c] text-white font-bold text-xs flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
-                      02
-                    </span>
-                    <div>
-                      <p className="font-bold text-[#0d4026]">
-                        Inline Clarification &amp; Clinician Sign-Off
-                      </p>
-                      <p className="text-xs text-[#495057] mt-0.5 leading-relaxed">
-                        Unstated dosages or allergies trigger clinician clarification questions
-                        linked to transcript timestamps before report approval.
-                      </p>
-                    </div>
-                  </li>
-                  <li className="flex items-start gap-3">
-                    <span className="w-6 h-6 rounded-full bg-[#00783c] text-white font-bold text-xs flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
-                      03
-                    </span>
-                    <div>
-                      <p className="font-bold text-[#0d4026]">
-                        Patient Release &amp; Aggregate Analytics Design
-                      </p>
-                      <p className="text-xs text-[#495057] mt-0.5 leading-relaxed">
-                        Separates patient-facing released summaries from aggregate population
-                        analytics using a &lt; 5 small-cell suppression threshold.
-                      </p>
-                    </div>
-                  </li>
-                </ol>
-              </div>
-            </div>
-
-            {/* Right "Resources and quick links" Action Pill Cluster */}
-            <div className="min-w-0 lg:col-span-7 space-y-4">
-              <h2
-                id="quick-links-heading"
-                className="text-3xl sm:text-[38px] font-bold text-[#0d4026] leading-tight font-display"
-              >
-                Resources and quick links
-              </h2>
-              <p className="text-[15.5px] text-[#242628] leading-relaxed max-w-2xl">
-                From clinician morning queues and session management to released patient reports
-                and synthetic population cohorts, jump straight to the piece of CoSign you need.
-              </p>
-
-              <div className="flex flex-wrap gap-2.5 pt-1">
-                {QUICK_LINK_PILLS.map((pill) => (
-                  <button
-                    key={pill.label}
-                    type="button"
-                    onClick={() => void handleSelectRole(pill.role, pill.destination)}
-                    className="inline-flex items-center gap-2.5 bg-[#00783c] hover:bg-[#0d4026] text-white font-bold text-[13.5px] px-4 py-2.5 rounded-[8px] shadow-2xs transition-all duration-150 cursor-pointer group"
-                  >
-                    <span>{pill.label}</span>
-                    <ArrowRight
-                      className="w-4 h-4 text-white transition-transform duration-150 group-hover:translate-x-1"
-                      aria-hidden="true"
-                    />
-                  </button>
                 ))}
               </div>
             </div>
-          </div>
-        </div>
-      </section>
+          </section>
 
-      {/* =====================================================================
-          SECTION 3: 4-Column Specialist / Role Cards
-          ===================================================================== */}
-      <section aria-label="Demo roles" className="py-12 sm:py-16 bg-white">
-        <div className="max-w-[1320px] mx-auto px-4 sm:px-8 space-y-10">
-          <div className="text-center max-w-3xl mx-auto space-y-2.5">
-            <h2 className="text-3xl sm:text-[36px] font-bold text-[#0d4026] font-display leading-tight">
-              Explore the clinical workspaces built to help
-            </h2>
-            <p className="text-[15px] text-[#495057]">
-              Choose a demonstration persona below to explore its workspace using synthetic October
-              6, 2026 clinical data.
-            </p>
-          </div>
+          <section
+            aria-labelledby="sign-in-heading"
+            className="flex min-w-0 items-center bg-white px-5 py-7 sm:px-9 sm:py-7 lg:px-11 lg:py-6"
+          >
+            <div className="mx-auto w-full max-w-[500px]">
+              <div className="mb-4">
+                <div className="mb-2.5 inline-flex items-center gap-2 rounded-full border border-[#cde0d4] bg-[#edf5f0] px-3 py-1 text-xs font-bold text-[#0d4026]">
+                  <ShieldCheck
+                    className="h-4 w-4 text-[#00783c]"
+                    aria-hidden="true"
+                  />
+                  Authentication preview
+                </div>
+                <h2
+                  id="sign-in-heading"
+                  className="text-3xl font-bold text-[#0d4026] sm:text-[34px]"
+                >
+                  Sign in to CoSign
+                </h2>
+                <p className="mt-2 text-sm leading-relaxed text-[#495057]">
+                  Production sign-in is unavailable in this capstone;
+                  credentials entered here are not transmitted.
+                </p>
+              </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {ROLE_CARDS.map((card) => (
-              <ParkviewSpecialistCard
-                key={card.role}
-                headerVisual={card.headerVisual}
-                badgeText={card.personaName}
-                title={card.title}
-                description={card.description}
-                highlights={card.highlights}
-                action={
-                  <Button
-                    variant={card.buttonVariant}
-                    fullWidth
-                    iconRight={<ArrowRight className="w-4 h-4" aria-hidden="true" />}
-                    onClick={() => {
-                      void handleSelectRole(card.role, card.destination);
-                    }}
-                  >
-                    {card.ctaLabel}
-                  </Button>
-                }
-              />
-            ))}
-          </div>
-
-          {/* Bottom Emerald Callout Banner */}
-          <div className="rounded-[18px] bg-[#00783c] text-white p-7 sm:p-9 relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -right-12 -bottom-24 w-80 h-80 rounded-full border-[36px] border-white/10"
-            />
-            <div className="space-y-1.5 max-w-2xl relative z-10">
-              <h2 className="text-2xl sm:text-[26px] font-bold font-display text-white">
-                Ready to inspect the October 6 clinical queue?
-              </h2>
-              <p className="text-sm sm:text-[15px] text-white/90 leading-relaxed">
-                Simulated demonstration access only. All records are fictional fixtures designed to
-                validate clinical workflows prior to backend service integration.
-              </p>
-            </div>
-            <div className="relative z-10 shrink-0">
-              <Button
-                variant="heroDark"
-                size="lg"
-                iconLeft={<Mic className="w-4 h-4 text-[#7dc242]" aria-hidden="true" />}
-                onClick={() => {
-                  void handleSelectRole('clinician', '/clinician/sessions');
-                }}
+              <form
+                aria-label="CoSign sign in"
+                noValidate
+                onSubmit={handleSubmit}
+                className="space-y-3"
               >
-                Explore clinical sessions
-              </Button>
+                {signInNotice && (
+                  <div
+                    role="alert"
+                    className="rounded-[10px] border border-[#f7be97] bg-[#feede0] px-3.5 py-3 text-sm leading-relaxed text-[#713303]"
+                  >
+                    {signInNotice}
+                  </div>
+                )}
+
+                <div>
+                  <label
+                    htmlFor="cosign-email"
+                    className="mb-1.5 block text-sm font-bold text-[#0d4026]"
+                  >
+                    Email address
+                  </label>
+                  <div className="relative">
+                    <Mail
+                      className="pointer-events-none absolute left-3.5 top-1/2 h-4.5 w-4.5 -translate-y-1/2 text-[#00783c]"
+                      aria-hidden="true"
+                    />
+                    <input
+                      ref={emailRef}
+                      id="cosign-email"
+                      name="email"
+                      type="email"
+                      inputMode="email"
+                      autoComplete="username"
+                      value={email}
+                      aria-invalid={Boolean(errors.email)}
+                      aria-describedby={
+                        errors.email ? "cosign-email-error" : undefined
+                      }
+                      onChange={(event) => {
+                        setEmail(event.target.value);
+                        setErrors((current) => ({
+                          ...current,
+                          email: undefined,
+                        }));
+                        setSignInNotice(null);
+                      }}
+                      className={`h-11 w-full rounded-[10px] border bg-white pl-11 pr-3 text-[15px] text-[#242628] shadow-xs transition-colors placeholder:text-[#6b7470] hover:border-[#00783c] focus:border-[#00783c] focus:outline-none ${
+                        errors.email ? "border-[#b42318]" : "border-[#9fb3a8]"
+                      }`}
+                      placeholder="name@organization.org"
+                    />
+                  </div>
+                  {errors.email ? (
+                    <p
+                      id="cosign-email-error"
+                      role="alert"
+                      className="mt-1.5 text-sm font-semibold text-[#b42318]"
+                    >
+                      {errors.email}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="cosign-password"
+                    className="mb-1.5 block text-sm font-bold text-[#0d4026]"
+                  >
+                    Password
+                  </label>
+                  <div className="relative">
+                    <LockKeyhole
+                      className="pointer-events-none absolute left-3.5 top-1/2 h-4.5 w-4.5 -translate-y-1/2 text-[#00783c]"
+                      aria-hidden="true"
+                    />
+                    <input
+                      ref={passwordRef}
+                      id="cosign-password"
+                      name="password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete="current-password"
+                      value={password}
+                      aria-invalid={Boolean(errors.password)}
+                      aria-describedby={
+                        errors.password ? "cosign-password-error" : undefined
+                      }
+                      onChange={(event) => {
+                        setPassword(event.target.value);
+                        setErrors((current) => ({
+                          ...current,
+                          password: undefined,
+                        }));
+                        setSignInNotice(null);
+                      }}
+                      className={`h-11 w-full rounded-[10px] border bg-white pl-11 pr-12 text-[15px] text-[#242628] shadow-xs transition-colors hover:border-[#00783c] focus:border-[#00783c] focus:outline-none ${
+                        errors.password
+                          ? "border-[#b42318]"
+                          : "border-[#9fb3a8]"
+                      }`}
+                    />
+                    <button
+                      type="button"
+                      aria-label={
+                        showPassword ? "Hide password" : "Show password"
+                      }
+                      aria-pressed={showPassword}
+                      onClick={() => setShowPassword((current) => !current)}
+                      className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-[8px] text-[#0d4026] hover:bg-[#edf5f0] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#02754b]"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="h-5 w-5" aria-hidden="true" />
+                      ) : (
+                        <Eye className="h-5 w-5" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                  {errors.password && (
+                    <p
+                      id="cosign-password-error"
+                      role="alert"
+                      className="mt-1.5 text-sm font-semibold text-[#b42318]"
+                    >
+                      {errors.password}
+                    </p>
+                  )}
+                </div>
+
+                <Button
+                  type="submit"
+                  size="lg"
+                  fullWidth
+                  iconRight={
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  }
+                >
+                  Sign in
+                </Button>
+              </form>
+
+              <div className="my-4 flex items-center gap-3" aria-hidden="true">
+                <span className="h-px flex-1 bg-[#d5e0db]" />
+                <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#5b6560]">
+                  Or explore the demo
+                </span>
+                <span className="h-px flex-1 bg-[#d5e0db]" />
+              </div>
+
+              <section aria-labelledby="demo-access-heading">
+                <div className="mb-3">
+                  <h3
+                    id="demo-access-heading"
+                    className="text-base font-bold text-[#0d4026]"
+                  >
+                    Demonstration access
+                  </h3>
+                  <p className="mt-1 text-xs leading-relaxed text-[#495057]">
+                    Choose a workspace. All demo identities and records are
+                    fictional.
+                  </p>
+                </div>
+
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  {DEMO_ACCESS_OPTIONS.map((option) => (
+                    <button
+                      key={option.role}
+                      type="button"
+                      onClick={() =>
+                        void handleSelectRole(option.role, option.destination)
+                      }
+                      className="group flex min-h-[68px] w-full items-center gap-2.5 rounded-[11px] border border-[#cde0d4] bg-[#f7f8f8] px-3 py-2 text-left transition-colors hover:border-[#00783c] hover:bg-[#edf5f0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#02754b]"
+                      aria-label={`Open ${option.title.toLowerCase()} demo`}
+                    >
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] bg-[#00783c] text-white">
+                        {option.icon}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-bold text-[#0d4026]">
+                          {option.title}
+                        </span>
+                        <span className="block text-xs leading-relaxed text-[#495057]">
+                          {option.description}
+                        </span>
+                      </span>
+                      <ArrowRight
+                        className="h-4 w-4 shrink-0 text-[#00783c] transition-transform group-hover:translate-x-0.5"
+                        aria-hidden="true"
+                      />
+                    </button>
+                  ))}
+                </div>
+              </section>
             </div>
-          </div>
+          </section>
         </div>
-      </section>
+      </div>
     </AppShell>
   );
 }

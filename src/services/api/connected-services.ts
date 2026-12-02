@@ -1,13 +1,13 @@
 import { env } from '../../config/env';
 import type { ICoSignServices } from '../contracts';
+import { getConnectedReviewBundle } from './connected-review';
 import { apiRequest } from './http';
 import { toClinicalSession, type ApiSession, type ApiSessionStatus } from './session-mapper';
-import type {ClinicalReport, ClinicalSession, PipelineStageKey, PipelineStageState,
-  ProcessingLifecycleState, ProcessingStatus, ProvenanceFinding, RecordingMetadata, SoapSectionKey,
-  StageStatus, Transcript, TranscriptSegment, User, WorkspacePreferences} from '../../domain/models';
+import type {PipelineStageKey, PipelineStageState, ProcessingLifecycleState, ProcessingStatus,
+  RecordingMetadata, StageStatus, User, WorkspacePreferences} from '../../domain/models';
 
 // ============================================================================
-// CoSign — Connected Mode Provisional API Adapter Skeleton
+// CoSign — Connected Mode API Adapter
 // Activated when VITE_APP_MODE=connected.
 // Note: Does NOT instantiate DemoStore or write any data to sessionStorage.
 // ============================================================================
@@ -51,117 +51,6 @@ const toRecording = (r: ApiRecording): RecordingMetadata => {
     fileSizeBytes: r.sizeBytes,
     validationStatus: 'valid',
     recordedAt: r.createdAt,
-  };
-};
-
-interface ApiTranscriptSegment {
-  readonly id: number;
-  readonly transcriptId: number;
-  readonly speakerLabel: string;
-  readonly text: string;
-  readonly startTime: string | number;
-  readonly endTime: string | number;
-}
-
-interface ApiTranscript {
-  readonly id: number;
-  readonly sessionId: number;
-  readonly rawText: string;
-  readonly createdAt: string;
-  readonly segments: readonly ApiTranscriptSegment[];
-}
-
-interface ApiProvenanceFinding {
-  readonly id: string;
-  readonly label: string;
-  readonly summary: string;
-  readonly soapSection: SoapSectionKey | null;
-  readonly sourceSegmentId: string | null;
-  readonly sourceTimestamp: string | null;
-  readonly requiresClarification: boolean;
-}
-
-interface ApiSummary {
-  readonly id: number;
-  readonly transcriptId: number;
-  readonly revisionNumber: number;
-  readonly origin: ClinicalReport['revisions'][number]['origin'];
-  readonly subjective: string | null;
-  readonly objective: string | null;
-  readonly assessment: string | null;
-  readonly plan: string | null;
-  readonly neededClarification: string | null;
-  readonly followUpDocumented: boolean;
-  readonly modelUsed: string;
-  readonly provenanceFindings: readonly ApiProvenanceFinding[] | null;
-  readonly createdAt: string;
-}
-
-const clockLabel = (seconds: number) =>
-  `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
-
-const toTranscript = (t: ApiTranscript): Transcript => ({
-  id: String(t.id),
-  sessionId: String(t.sessionId),
-  generatedAt: t.createdAt,
-  segments: (t.segments ?? []).map((seg): TranscriptSegment => {
-    const start = Number(seg.startTime);
-    return {
-      id: String(seg.id),
-      sessionId: String(t.sessionId),
-      startSeconds: start,
-      endSeconds: Number(seg.endTime),
-      timestampLabel: clockLabel(start),
-      // The API keeps the label Whisper produced; anything not clearly the patient reads as the clinician.
-      speaker: (seg.speakerLabel ?? '').toLowerCase().includes('patient') ? 'patient' : 'clinician',
-      text: seg.text,
-      evidenceTitle: `Turn at ${clockLabel(start)}`,
-      evidenceDetail: seg.text,
-    };
-  }),
-});
-
-const toReport = (su: ApiSummary, session: ClinicalSession): ClinicalReport => {
-  const soap = {
-    subjective: su.subjective ?? '',
-    objective: su.objective ?? '',
-    assessment: su.assessment ?? '',
-    plan: su.plan ?? '',
-  };
-  return {
-    id: String(su.id),
-    sessionId: session.id,
-    patientId: session.patientId,
-    patientName: session.patientName,
-    clinicianName: session.assignedClinicianName,
-    visitType: session.visitType,
-    encounterDate: session.encounterDate,
-    templateId: session.templateId,
-    currentRevision: su.revisionNumber,
-    soap,
-    provenanceFindings: (su.provenanceFindings ?? []).map((pf): ProvenanceFinding => ({
-      id: pf.id,
-      label: pf.label,
-      summary: pf.summary,
-      soapSection: pf.soapSection ?? undefined,
-      sourceSegmentId: pf.sourceSegmentId ?? undefined,
-      sourceTimestamp: pf.sourceTimestamp ?? undefined,
-      requiresClarification: pf.requiresClarification,
-    })),
-    // Not produced by the API yet.
-    patientNextSteps: { medicationSummary: '', testsOrdered: '', followUpInstructions: '', contactGuidance: '' },
-    clarifications: [],
-    revisions: [{
-      revisionNumber: su.revisionNumber,
-      createdAt: su.createdAt,
-      origin: su.origin,
-      authorId: 'ai',
-      authorDisplayName: su.modelUsed,
-      soap,
-      unresolvedClarificationCount: 0,
-      changeSummary: `Drafted by ${su.modelUsed}`,
-    }],
-    isSimulatedAiOutput: false,
   };
 };
 
@@ -255,29 +144,6 @@ export function createConnectedServices(apiBaseUrl: string): ICoSignServices {
     return { session: await getSession(sessionId), recording: toRecording(rec) };
   };
 
-  const reviewBundle = async (id: string) => {
-    const session = await getSession(id);
-    // A visit that has not reached these stages yet returns 404; that is not an error here.
-    const [transcript, summary] = await Promise.all([
-      apiRequest<ApiTranscript>(apiBaseUrl, `${sessionPath(id)}/transcripts/latest`).catch(() => null),
-      apiRequest<ApiSummary>(apiBaseUrl, `${sessionPath(id)}/summaries/latest`).catch(() => null),
-    ]);
-    // A mapping slip must not hide the visit itself, which the capture screen needs.
-    const safely = <T,>(what: string, map: () => T): T | undefined => {
-      try {
-        return map();
-      } catch (err) {
-        console.error(`Could not read the ${what} for visit ${id}`, err);
-        return undefined;
-      }
-    };
-    return {
-      session,
-      transcript: transcript ? safely('transcript', () => toTranscript(transcript)) : undefined,
-      report: summary ? safely('report', () => toReport(summary, session)) : undefined,
-    };
-  };
-
   return {
     mode: 'connected',
     auth: {
@@ -326,7 +192,7 @@ export function createConnectedServices(apiBaseUrl: string): ICoSignServices {
       },
 
       confirmPatientConsent: confirmConsent,
-      getSessionReviewBundle: reviewBundle,
+      getSessionReviewBundle: (id, signal) => getConnectedReviewBundle(apiBaseUrl, id, signal),
 
       listPatients: async () =>
         (await apiRequest<{ id: number; displayName: string; dateOfBirth: string }[]>(apiBaseUrl, '/patients'))
@@ -393,14 +259,14 @@ export function createConnectedServices(apiBaseUrl: string): ICoSignServices {
           method: 'POST',
           body: JSON.stringify({ expectedRevision }),
         });
-        return reviewBundle(sessionId);
+        return getConnectedReviewBundle(apiBaseUrl, sessionId);
       },
       releaseToPatient: async ({ sessionId, expectedRevision }) => {
         await apiRequest(apiBaseUrl, `${sessionPath(sessionId)}/release`, {
           method: 'POST',
           body: JSON.stringify({ expectedRevision }),
         });
-        return reviewBundle(sessionId);
+        return getConnectedReviewBundle(apiBaseUrl, sessionId);
       },
     },
     privacy: {

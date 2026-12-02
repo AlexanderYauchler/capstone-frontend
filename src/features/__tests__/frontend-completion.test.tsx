@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RouterProvider, createMemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -36,6 +36,141 @@ describe('Recording workflow', () => {
     // jsdom has no microphone APIs, so the page must say so instead of failing silently.
     expect(screen.getByText(/Live Browser Microphone Capture Unavailable/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Use simulated demo audio/i })).toBeDisabled();
+  });
+
+  it('shows editable encounter metadata and preserves the confirmed values during recording', async () => {
+    const user = userEvent.setup();
+    const store = storeFor('clinician');
+    renderApp(['/clinician/sessions/new'], store);
+
+    await screen.findByRole('heading', { level: 1, name: /Record a clinical visit/i });
+    const encounterDetails = screen.getByRole('region', { name: 'Encounter details' });
+    const patientSelect = within(encounterDetails).getByLabelText(/Synthetic Patient Record/i);
+    const departmentSelect = within(encounterDetails).getByLabelText(/^Department$/i);
+    const templateSelect = within(encounterDetails).getByLabelText(/Documentation Template/i);
+    const encounterTypeInput = within(encounterDetails).getByLabelText(
+      /Visit Reason \/ Encounter Type/i,
+    );
+    const categorySelect = within(encounterDetails).getByLabelText(/Clinical Category/i);
+    const symptomSelect = within(encounterDetails).getByLabelText(/Primary Symptom/i);
+    const continueButton = screen.getByRole('button', { name: /Continue to recording/i });
+
+    expect(within(encounterDetails).getByText(/^Editable$/i)).toBeInTheDocument();
+    expect(patientSelect).toBeEnabled();
+    expect(departmentSelect).toBeEnabled();
+    expect(templateSelect).toBeEnabled();
+    expect(encounterTypeInput).toBeEnabled();
+    expect(categorySelect).toBeEnabled();
+    expect(symptomSelect).toBeEnabled();
+    expect(continueButton).toBeDisabled();
+    expect((patientSelect as HTMLSelectElement).selectedOptions[0]).toHaveTextContent(
+      /^Alex Morgan$/i,
+    );
+    expect((patientSelect as HTMLSelectElement).selectedOptions[0]).not.toHaveTextContent(
+      /pat-alex-morgan/i,
+    );
+
+    patientSelect.focus();
+    await user.tab();
+    expect(departmentSelect).toHaveFocus();
+    await user.tab();
+    expect(templateSelect).toHaveFocus();
+
+    await user.selectOptions(departmentSelect, 'cardiology');
+    await user.selectOptions(templateSelect, 'narrative_summary');
+    await user.clear(encounterTypeInput);
+    await user.type(encounterTypeInput, 'Hypertension follow-up');
+    await user.selectOptions(categorySelect, 'hypertension');
+    await user.selectOptions(symptomSelect, 'Headache');
+
+    await user.click(
+      screen.getByLabelText(/I confirm that verbal or written recording consent/i),
+    );
+    await user.click(continueButton);
+
+    const confirmedDetails = await screen.findByRole('region', {
+      name: /Selected encounter details/i,
+    });
+    expect(within(confirmedDetails).getByText('Alex Morgan')).toBeInTheDocument();
+    expect(within(confirmedDetails).getByText('Cardiology')).toBeInTheDocument();
+    expect(within(confirmedDetails).getByText('Hypertension follow-up')).toBeInTheDocument();
+    expect(within(confirmedDetails).getByText('Hypertension')).toBeInTheDocument();
+    expect(within(confirmedDetails).getByText('Headache')).toBeInTheDocument();
+    expect(
+      within(confirmedDetails).getByText('Narrative Visit Summary'),
+    ).toBeInTheDocument();
+    expect(within(confirmedDetails).getByText(/Read-only while recording/i)).toBeInTheDocument();
+    expect(within(confirmedDetails).getByTestId('recording-encounter-details-grid')).toHaveClass(
+      'grid-cols-1',
+      'sm:grid-cols-2',
+      'lg:grid-cols-3',
+    );
+
+    await waitFor(() => {
+      const createdSession = store.getState().sessions.find((session) => session.id === 'CS-1049');
+      expect(createdSession).toMatchObject({
+        department: 'cardiology',
+        visitType: 'Hypertension follow-up',
+        diagnosisCategory: 'hypertension',
+        primarySymptom: 'Headache',
+        templateId: 'narrative_summary',
+      });
+      expect(createdSession?.capture.consentConfirmed).toBe(true);
+    });
+
+    expect(departmentSelect).toBeDisabled();
+    expect(templateSelect).toBeDisabled();
+    expect(encounterTypeInput).toBeDisabled();
+    expect(categorySelect).toBeDisabled();
+    expect(symptomSelect).toBeDisabled();
+  });
+
+  it('supports manual keyboard activation and screen-reader relationships for capture method tabs', async () => {
+    const user = userEvent.setup();
+    renderApp(['/clinician/sessions/new'], storeFor('clinician'));
+
+    await screen.findByRole('heading', { level: 1, name: /Record a clinical visit/i });
+    const tablist = screen.getByRole('tablist', { name: /Audio capture method/i });
+    const microphoneTab = within(tablist).getByRole('tab', { name: /^Microphone$/i });
+    const uploadTab = within(tablist).getByRole('tab', { name: /Attach audio file/i });
+    const microphonePanel = document.getElementById('capture-method-panel-microphone');
+    const uploadPanel = document.getElementById('capture-method-panel-upload');
+
+    expect(tablist).toHaveAttribute('aria-orientation', 'horizontal');
+    expect(microphoneTab).toHaveAttribute('aria-selected', 'true');
+    expect(microphoneTab).toHaveAttribute('tabindex', '0');
+    expect(uploadTab).toHaveAttribute('tabindex', '-1');
+    expect(microphoneTab).toHaveAttribute(
+      'aria-controls',
+      'capture-method-panel-microphone',
+    );
+    expect(uploadTab).toHaveAttribute('aria-controls', 'capture-method-panel-upload');
+    expect(microphonePanel).toHaveAttribute(
+      'aria-labelledby',
+      'capture-method-tab-microphone',
+    );
+    expect(uploadPanel).toHaveAttribute('aria-labelledby', 'capture-method-tab-upload');
+    expect(microphonePanel).not.toHaveAttribute('hidden');
+    expect(uploadPanel).toHaveAttribute('hidden');
+
+    microphoneTab.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(uploadTab).toHaveFocus();
+    expect(microphoneTab).toHaveAttribute('aria-selected', 'true');
+
+    await user.keyboard('{Enter}');
+    expect(uploadTab).toHaveAttribute('aria-selected', 'true');
+    expect(uploadPanel).not.toHaveAttribute('hidden');
+    expect(microphonePanel).toHaveAttribute('hidden');
+    expect(
+      screen.getByRole('tabpanel', { name: /Attach audio file/i }),
+    ).toBeInTheDocument();
+
+    await user.keyboard('{ArrowLeft}');
+    expect(microphoneTab).toHaveFocus();
+    await user.keyboard('[Space]');
+    expect(microphoneTab).toHaveAttribute('aria-selected', 'true');
+    expect(microphonePanel).not.toHaveAttribute('hidden');
   });
 
   it('records with simulated audio, generates a draft for the selected patient, and opens review', async () => {
@@ -174,6 +309,15 @@ describe('Analytics', () => {
     fireEvent.change(screen.getByLabelText(/^To$/i), { target: { value: '2026-09-01' } });
     await user.click(screen.getByRole('button', { name: /Apply filters/i }));
     expect(await screen.findByText(/start date must be on or before the end date/i)).toBeInTheDocument();
+  });
+
+  it('applies Year to date even when the first record is after January 1', async () => {
+    const user = userEvent.setup();
+    renderApp(['/clinician/analytics?view=cohort'], storeFor('clinician'));
+    await screen.findByText(/Visits in this view/i);
+    await user.click(screen.getByRole('button', { name: /^Year to date$/i }));
+    await user.click(screen.getByRole('button', { name: /Apply filters/i }));
+    expect(await screen.findByText(/Jan 1, 2026 to Oct 6, 2026/)).toBeInTheDocument();
   });
 });
 

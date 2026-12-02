@@ -34,6 +34,7 @@ export interface SoapReportEditorPanelProps {
   readonly report: ClinicalReport;
   readonly derived: DerivedSessionDisplay;
   readonly canEdit: boolean;
+  readonly connectedReadOnly?: boolean;
   readonly draftSoap: SoapSections;
   readonly hasUnsavedSoapChanges: boolean;
   readonly isSaving: boolean;
@@ -127,6 +128,7 @@ export function SoapReportEditorPanel({
   report,
   derived,
   canEdit,
+  connectedReadOnly = false,
   draftSoap,
   hasUnsavedSoapChanges,
   isSaving,
@@ -213,7 +215,9 @@ export function SoapReportEditorPanel({
               <p className="max-w-2xl text-sm leading-relaxed text-[#495057]">
                 {isFinalized
                   ? `Approved by ${session.review.approvedByDisplayName ?? report.clinicianName}. This note is locked.`
-                  : 'Review each section, verify linked transcript evidence, and save your edits before final sign-off.'}
+                  : connectedReadOnly
+                    ? 'Review each section against the linked transcript evidence.'
+                    : 'Review each section, verify linked transcript evidence, and save your edits before final sign-off.'}
               </p>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-[#495057]">
                 <span>
@@ -229,9 +233,9 @@ export function SoapReportEditorPanel({
                   •
                 </span>
                 <span>
-                  {report.isSimulatedAiOutput
-                    ? 'Simulated AI draft'
-                    : 'AI draft'}{' '}
+                  {connectedReadOnly
+                    ? 'Backend SOAP note'
+                    : report.isSimulatedAiOutput ? 'Simulated AI draft' : 'AI draft'}{' '}
                   · Clinician review required
                 </span>
               </div>
@@ -507,7 +511,7 @@ export function SoapReportEditorPanel({
                       </div>
                     ) : (
                       <p className="whitespace-pre-wrap rounded-[10px] border border-[#e4ece7] bg-[#fcfdfc] px-3.5 py-3 text-[15px] leading-7 text-[#242628]">
-                        {currentValue}
+                        {connectedReadOnly && !currentValue.trim() ? 'No content provided.' : currentValue}
                       </p>
                     )}
 
@@ -683,7 +687,7 @@ export function SoapReportEditorPanel({
             </div>
           )}
 
-          <div className="border-t border-[#e4ece7] pt-4">
+          <div hidden={connectedReadOnly} className="border-t border-[#e4ece7] pt-4">
             <details className="group rounded-[10px] border border-[#d5e0db] bg-[#f7f8f8]">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3.5 py-3 text-sm font-bold text-[#0d4026] marker:content-none">
                 <span className="inline-flex items-center gap-2">
@@ -735,7 +739,7 @@ export function SoapReportEditorPanel({
         </div>
       </Card>
 
-      <Card padding="none" className="overflow-hidden">
+      <Card hidden={connectedReadOnly} padding="none" className="overflow-hidden">
         <button
           type="button"
           aria-expanded={showRevisionHistory}

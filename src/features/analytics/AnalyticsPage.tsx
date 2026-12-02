@@ -118,6 +118,9 @@ function AnalyticsFilterPanel({
   const years = [...new Set(availableMonths.map((m) => m.monthKey.slice(0, 4)))];
   const draftYear = draft.monthKey.slice(0, 4);
   const monthsInYear = availableMonths.filter((m) => m.monthKey.startsWith(draftYear));
+  // January 1 of the first data year, so "Year to date" stays a valid choice
+  // even when the first record is later in January.
+  const earliestDate = datasetRange ? `${datasetRange.from.slice(0, 4)}-01-01` : undefined;
 
   const update = (patch: Partial<AnalyticsFilterCriteria>) => {
     setError(null);
@@ -227,7 +230,7 @@ function AnalyticsFilterPanel({
                 id="filter-from"
                 type="date"
                 className={FIELD_CLASS}
-                min={datasetRange?.from}
+                min={earliestDate}
                 max={REFERENCE_DATE}
                 value={draft.dateFrom}
                 onChange={(e) => e.target.value && update({ dateFrom: e.target.value })}
@@ -241,7 +244,7 @@ function AnalyticsFilterPanel({
                 id="filter-to"
                 type="date"
                 className={FIELD_CLASS}
-                min={datasetRange?.from}
+                min={earliestDate}
                 max={REFERENCE_DATE}
                 value={draft.dateTo}
                 onChange={(e) => e.target.value && update({ dateTo: e.target.value })}

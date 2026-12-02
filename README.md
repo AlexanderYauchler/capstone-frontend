@@ -41,8 +41,21 @@ npm run build
 ## 3. Architecture & Documentation
 
 - [Frontend architecture](docs/frontend-architecture.md)
+- [Demo authentication architecture](docs/demo-authentication.md)
 - [Demo walkthrough](docs/demo-walkthrough.md)
 - [Implementation status](docs/implementation-status.md)
 - [Parkview UX benchmark](docs/parkview-benchmark.md)
 - [Architecture & Implementation Plan](docs/cosign_architecture_plan.md)
 - [Verified 62-Frame Figma Prototype Inventory](docs/figma_inventory.md)
+
+## 4. Demo Authentication
+
+The login screen provides an authentication preview and explicit synthetic demo
+access for the Clinician, Patient, Administrator, and Analyst roles. The preview
+does not authenticate credentials or send them to a server. Demo role state is
+kept in browser `sessionStorage` for the current tab session. Route guards and
+the account menu are client-side demo behavior, not production access controls.
+
+See the [demo authentication architecture](docs/demo-authentication.md) for
+protected route scopes, persistence and logout behavior, account information,
+and requirements for future backend authentication and authorization.
