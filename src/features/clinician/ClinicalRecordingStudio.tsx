@@ -41,7 +41,6 @@ import type {
   ReportTemplateId,
   WorkspacePreferences,
 } from '../../domain/models';
-import { DEMO_PATIENTS } from '../../services/demo/fixtures';
 import { transientMediaRegistry } from '../../services/demo/transient-media-registry';
 import {
   ALLOWED_UPLOAD_EXTENSIONS,
@@ -61,6 +60,7 @@ import {
 } from './session-formatters';
 import { ClinicianWorkflowProgress } from './ClinicianWorkflowProgress';
 import { CaptureEncounterForm } from './CaptureEncounterForm';
+import {usePatients} from "./usePatients.ts";
 
 export type StudioCaptureMode = 'microphone' | 'upload';
 
@@ -165,11 +165,13 @@ export function ClinicalRecordingStudio({ defaultMode = 'microphone', initialSes
   const [isStartingDraft, setIsStartingDraft] = useState<boolean>(false);
   const [workflowStage, setWorkflowStage] = useState<1 | 2>(1);
 
+  const patients = usePatients();
+
   // Active Encounter State
   const [activeSessionId, setActiveSessionId] = useState<string | null>(
     initialSessionId ?? null,
   );
-  const [selectedPatientId, setSelectedPatientId] = useState<string>(DEMO_PATIENTS[0]!.id);
+  const [selectedPatientId, setSelectedPatientId] = useState<string>('');
   const [selectedDepartment, setSelectedDepartment] = useState<DepartmentId>(
     currentUser.department ?? 'primary_care',
   );
@@ -412,8 +414,7 @@ export function ClinicalRecordingStudio({ defaultMode = 'microphone', initialSes
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [hasActiveOrUnsubmittedCapture]);
 
-  const selectedPatient =
-    DEMO_PATIENTS.find((p) => p.id === selectedPatientId) ?? DEMO_PATIENTS[0]!;
+  const selectedPatient = patients.find((p) => p.id === selectedPatientId) ?? patients[0];
 
   const isConsentConfirmed = Boolean(
     activeSession ? activeSession.capture.consentConfirmed : consentChecked,
@@ -444,6 +445,8 @@ export function ClinicalRecordingStudio({ defaultMode = 'microphone', initialSes
         'Please confirm that patient recording consent has been obtained before starting the encounter.',
       );
     }
+
+    if (!selectedPatient) throw new Error('Choose a patient first.');
 
     setIsInitializingSession(true);
     try {
@@ -880,6 +883,7 @@ export function ClinicalRecordingStudio({ defaultMode = 'microphone', initialSes
       await refetchBundle();
       await invalidateWorkspaceQueries(queryClient);
     } catch (err) {
+      console.log(err);
       setStudioStage('failed');
       setErrorDetails({
         title: 'Live Recording Submission Failed',
@@ -1377,7 +1381,7 @@ export function ClinicalRecordingStudio({ defaultMode = 'microphone', initialSes
         {/* Left Column (5 cols): Step 1 (Encounter Setup) + Step 2 (Consent & Privacy Gate) */}
         <div className={workflowStage === 1 ? 'block' : 'hidden'}>
           <CaptureEncounterForm
-            fields={{ selectedPatientId, selectedDepartment, visitType, diagnosisCategory, primarySymptom, templateId }}
+            fields={{ selectedPatientId: selectedPatient?.id ?? '', selectedDepartment, visitType, diagnosisCategory, primarySymptom, templateId }}
             onFieldsChange={(changes) => {
               if (changes.selectedPatientId !== undefined) setSelectedPatientId(changes.selectedPatientId);
               if (changes.selectedDepartment !== undefined) setSelectedDepartment(changes.selectedDepartment);

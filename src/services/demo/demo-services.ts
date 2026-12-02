@@ -40,7 +40,7 @@ import type {
   StartProcessingInput,
   UploadAudioFileInput,
 } from '../contracts';
-import { DEMO_USERS } from './fixtures';
+import {DEMO_PATIENTS, DEMO_USERS} from './fixtures';
 import { buildSimulatedVisitDraft } from './fixtures/simulated-draft';
 import { generateSyntheticAnalyticsDataset } from './fixtures/analytics-dataset';
 import { computeAnalyticsSummary } from '../../domain/analytics';
@@ -414,6 +414,10 @@ export function createDemoServices(store: DemoStore): ICoSignServices {
           appendAudit('CONSENT_CONFIRMED', 'Confirmed consent and initialized clinical visit', newId);
         }
         return created;
+      },
+
+      async listPatients() {
+        return DEMO_PATIENTS;
       },
     },
 

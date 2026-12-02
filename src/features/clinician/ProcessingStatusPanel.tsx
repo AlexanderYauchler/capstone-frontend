@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, ArrowRight, Mic, RefreshCw, Sparkles, Trash2 } from 'lucide-react';
-import { useServices } from '../../app/providers/ServiceProvider';
+import { useServiceContext, useServices } from '../../app/providers/ServiceProvider';
 import { invalidateWorkspaceQueries } from '../../app/query-keys';
 import { Button, ButtonLink } from '../../design-system/components/Button';
 import { Card } from '../../design-system/components/Card';
@@ -19,6 +19,7 @@ import type { SessionReviewBundle } from '../../services/contracts';
 // ============================================================================
 
 const SIMULATED_STAGE_MS = 1100;
+const POLL_STATUS_MS = 4000;   // connected mode: how often to re-read real progress
 
 const DEFAULT_STAGE_LABELS: ReadonlyArray<Pick<PipelineStageState, 'key' | 'label'>> = [
   { key: 'audio_validation', label: 'Check audio' },
@@ -51,6 +52,8 @@ export function ProcessingStatusPanel({
   onBundleUpdated,
 }: ProcessingStatusPanelProps) {
   const services = useServices();
+  const { isDemoMode } = useServiceContext();
+  const [livePipelineStages, setLivePipelineStages] = useState<PipelineStageState[]>([]);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [tick, setTick] = useState(0);
@@ -63,16 +66,16 @@ export function ProcessingStatusPanel({
 
   // Simulated pipeline: advance one stage per interval, then complete via the demo service.
   useEffect(() => {
-    if (!isRunning) return undefined;
+    if (!isRunning || !isDemoMode) return undefined;
     completionStartedRef.current = false;
     const intervalId = window.setInterval(() => {
       setTick((prev) => prev + 1);
     }, SIMULATED_STAGE_MS);
     return () => window.clearInterval(intervalId);
-  }, [isRunning, session.id]);
+  }, [isDemoMode, isRunning, session.id]);
 
   useEffect(() => {
-    if (!isRunning || tick < DEFAULT_STAGE_LABELS.length || completionStartedRef.current) return;
+    if (!isDemoMode || !isRunning || tick < DEFAULT_STAGE_LABELS.length || completionStartedRef.current) return;
     completionStartedRef.current = true;
     const complete = isRegeneration
       ? services.review.completeRegeneration(session.id)
@@ -85,7 +88,29 @@ export function ProcessingStatusPanel({
       .catch((err: unknown) => {
         setError(err instanceof Error ? err.message : 'Simulated processing could not finish.');
       });
-  }, [isRegeneration, isRunning, onBundleUpdated, queryClient, services, session.id, tick]);
+  }, [isDemoMode, isRegeneration, isRunning, onBundleUpdated, queryClient, services, session.id, tick]);
+
+  // Connected mode: ask the API where the real pipeline is until it stops running.
+  useEffect(() => {
+    if (isDemoMode || !isRunning) return undefined;
+    let cancelled = false;
+    const check = async () => {
+      try {
+        const state = await services.processing.getProcessingStatus(session.id);
+        if (cancelled) return;
+        setLivePipelineStages([...state.stages]);
+        if (state.status !== 'running') await invalidateWorkspaceQueries(queryClient);
+      } catch (err) {
+        if (!cancelled) setError(err instanceof Error ? err.message : 'Could not read processing status.');
+      }
+    };
+    void check();
+    const intervalId = window.setInterval(() => void check(), POLL_STATUS_MS);
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+    };
+  }, [isDemoMode, isRunning, queryClient, services, session.id]);
 
   const runAction = async (action: () => Promise<unknown>) => {
     setIsWorking(true);
@@ -145,7 +170,9 @@ export function ProcessingStatusPanel({
           </h2>
           <p className="text-xs sm:text-sm text-[#495057] mt-0.5">
             {isRunning
-              ? 'Simulated processing for the demo. No real transcription or AI service is called.'
+              ? isDemoMode
+                ? 'Simulated processing for the demo. No real transcription or AI service is called.'
+                : 'Transcribing the audio and drafting the report. This can take several minutes.'
               : derived.code === 'PROCESSING_INTERRUPTED'
                 ? `The demo pipeline stopped at “${session.processing.failedStage?.replace(/_/g, ' ') ?? 'a step'}”. Attempt ${session.processing.retryCount} of ${session.processing.maxRetries}.`
                 : derived.code === 'RECORDING_READY'
@@ -163,7 +190,7 @@ export function ProcessingStatusPanel({
 
       {isRunning && (
         <div role="status" aria-live="polite">
-          <StepProgress stages={buildAnimatedStages(tick)} />
+          <StepProgress stages={isDemoMode ? buildAnimatedStages(tick) : livePipelineStages} />
         </div>
       )}
 

@@ -3,13 +3,13 @@ import { useAuth } from "../../app/providers/AuthProvider";
 import { Button } from "../../design-system/components/Button";
 import { Card } from "../../design-system/components/Card";
 import { StatusBadge } from "../../design-system/components/StatusBadge";
+import { usePatients } from './usePatients';
 import type {
   ClinicalSession,
   DepartmentId,
   DiagnosisCategory,
   ReportTemplateId,
 } from "../../domain/models";
-import { DEMO_PATIENTS } from "../../services/demo/fixtures";
 import {
   DEPARTMENT_LABELS,
   DIAGNOSIS_LABELS,
@@ -71,9 +71,9 @@ export function CaptureEncounterForm({
     onFieldsChange({ primarySymptom: value });
   const setTemplateId = (value: ReportTemplateId) =>
     onFieldsChange({ templateId: value });
+  const patients = usePatients();
   const selectedPatient =
-    DEMO_PATIENTS.find((patient) => patient.id === selectedPatientId) ??
-    DEMO_PATIENTS[0]!;
+    patients.find((patient) => patient.id === selectedPatientId) ?? patients[0];
   const isConsentConfirmed =
     activeSession?.capture.consentConfirmed ?? consentChecked;
   return (
@@ -112,7 +112,7 @@ export function CaptureEncounterForm({
               onChange={(e) => setSelectedPatientId(e.target.value)}
               className="w-full h-10 px-3 rounded-[8px] border border-[#056233]/40 bg-white text-sm font-medium text-[#242628] disabled:bg-[#f7f8f8] disabled:text-[#495057]"
             >
-              {DEMO_PATIENTS.map((pat) => (
+              {patients.map((pat) => (
                 <option key={pat.id} value={pat.id}>
                   {pat.displayName} ({pat.id} · {pat.dateOfBirthLabel})
                 </option>
@@ -320,7 +320,7 @@ export function CaptureEncounterForm({
             <strong>
               I confirm that verbal or written recording consent has been
               obtained from{" "}
-              {activeSession?.patientName ?? selectedPatient.displayName}
+              {activeSession?.patientName ?? selectedPatient?.displayName ?? "the patient"}
             </strong>{" "}
             for this clinical visit documentation workflow.
           </span>

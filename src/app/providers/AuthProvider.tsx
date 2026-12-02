@@ -6,7 +6,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { parseValidUserRole, type User, type UserRole } from '../../domain/models';
 import { DEMO_USERS } from '../../services/demo/fixtures';
 import { useServiceContext } from './ServiceProvider';
@@ -29,7 +29,7 @@ export function AuthProvider({
   readonly children: ReactNode;
   readonly initialRole?: UserRole;
 }) {
-  const { services, getActiveDemoRole, subscribeDemoRole } = useServiceContext();
+  const { services, isDemoMode, getActiveDemoRole, subscribeDemoRole } = useServiceContext();
   const queryClient = useQueryClient();
 
   const activeRole = useSyncExternalStore(
@@ -37,7 +37,15 @@ export function AuthProvider({
     getActiveDemoRole,
     getActiveDemoRole,
   );
-  const currentUser = resolveUserForRole(activeRole);
+  // Connected mode: the API decides who we are, and its user id must match the visit's clinician.
+  const { data: connectedUser } = useQuery({
+    queryKey: ['current-user'],
+    queryFn: () => services.auth.getCurrentUser(),
+    enabled: !isDemoMode,
+    staleTime: Infinity,
+  });
+
+  const currentUser = (!isDemoMode && connectedUser) || resolveUserForRole(activeRole);
 
   const switchDemoRole = useCallback(
     async (role: UserRole): Promise<User> => {

@@ -12,7 +12,7 @@ export const VALID_USER_ROLES: readonly UserRole[] = [
 ] as const;
 
 export function parseValidUserRole(value: string | null | undefined): UserRole | null {
-  if (!value || typeof value !== 'string') return null;
+  if (!value) return null;
   const normalized = value.trim().toLowerCase();
   return (VALID_USER_ROLES as readonly string[]).includes(normalized)
     ? (normalized as UserRole)

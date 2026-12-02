@@ -6,7 +6,7 @@ import type {
   ClinicalReport,
   ClinicalSession,
   DepartmentId,
-  DiagnosisCategory,
+  DiagnosisCategory, PatientReference,
   ProcessingLifecycleState,
   RecordingMetadata,
   ReportTemplateId,
@@ -119,6 +119,7 @@ export interface ISessionService {
   getSessionReviewBundle(sessionId: string): Promise<SessionReviewBundle>;
   createSession(input: CreateClinicalSessionInput): Promise<ClinicalSession>;
   confirmPatientConsent(sessionId: string): Promise<ClinicalSession>;
+  listPatients(): Promise<readonly PatientReference[]>;
 }
 
 export interface ICaptureService {
