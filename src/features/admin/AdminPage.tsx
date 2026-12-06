@@ -54,6 +54,7 @@ const ACTION_LABELS: Record<AuditActionType, string> = {
   REPORT_APPROVED_FINALIZED: "Report approved",
   REPORT_RELEASED_TO_PATIENT: "Released to patient",
   PRIVACY_VERIFICATION_COMPLETED: "Privacy check passed",
+  PRIVACY_VERIFICATION_RETRY_REQUIRED: "Privacy check needs a retry",
   PREFERENCES_UPDATED: "Settings changed",
 };
 

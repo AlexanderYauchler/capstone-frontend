@@ -381,13 +381,15 @@ function PrivacyBody({ bundle }: { readonly bundle: SessionReviewBundle }) {
                 onClick={() =>
                   void run(
                     () => services.privacy.completePrivacyVerification(session.id),
-                    'Privacy check passed (simulated). This visit can now be counted in analytics.',
+                    services.mode === 'connected'
+                      ? 'Privacy check started. Refresh in a few seconds to see the result.'
+                      : 'Privacy check passed (simulated). This visit can now be counted in analytics.',
                   )
                 }
               >
-                Run privacy check (simulated)
+                {services.mode === 'connected' ? 'Run privacy check' : 'Run privacy check (simulated)'}
               </Button>
-              {status === 'not_started' && (
+              {services.mode !== 'connected' && status === 'not_started' && (
                 <Button
                   variant="secondary"
                   disabled={busy}
@@ -416,8 +418,9 @@ function PrivacyBody({ bundle }: { readonly bundle: SessionReviewBundle }) {
         <p>The approved clinical report is never changed. Analytics receives a separate, de-identified copy.</p>
         <p>Groups with fewer than 5 patients are hidden in analytics so no one can be singled out.</p>
         <p className="text-xs text-[#495057]">
-          In this demo the checks are simulated. The real de-identification service is part of the
-          backend team’s work.
+          {services.mode === 'connected'
+            ? 'The note is scrubbed, then checked twice. If either check finds an identifier, nothing is stored.'
+            : 'In this demo the checks are simulated. The real de-identification service is part of the backend team’s work.'}
         </p>
       </Card>
     </div>

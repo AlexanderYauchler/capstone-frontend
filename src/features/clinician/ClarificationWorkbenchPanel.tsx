@@ -43,6 +43,8 @@ export function ClarificationWorkbenchPanel({
   onSaveAnswers,
   onReopenQuestion,
 }: ClarificationWorkbenchPanelProps) {
+  // the question being inspected; several questions can point at the same transcript segment
+  const [inspectedId, setInspectedId] = useState<string | null>(null);
   const [editingResolvedIds, setEditingResolvedIds] = useState<
     ReadonlySet<string>
   >(new Set());
@@ -316,8 +318,9 @@ export function ClarificationWorkbenchPanel({
           const showEditor = canEdit && (isUnresolved || isEditingResolved);
           const draftValue = draftAnswers[item.id] ?? '';
           const hasDraftText = draftValue.trim().length > 0;
+          const hasSource = item.sourceSegmentId !== '';
           const isLinkedSegmentSelected =
-            activeSegmentId === item.sourceSegmentId;
+            hasSource && inspectedId === item.id && activeSegmentId === item.sourceSegmentId;
           const fieldError = validationErrors[item.id];
           const textareaId = `clarification-input-${item.id}`;
           const helperId = `${textareaId}-helper`;
@@ -386,9 +389,18 @@ export function ClarificationWorkbenchPanel({
                     </p>
                     <button
                       type="button"
-                      onClick={() => onInspectSegment(item.sourceSegmentId)}
+                      disabled={!hasSource}
+                      onClick={() => {
+                        if (isLinkedSegmentSelected) {
+                          setInspectedId(null);
+                          onInspectSegment(item.sourceSegmentId);
+                          return;
+                        }
+                        setInspectedId(item.id);
+                        if (activeSegmentId !== item.sourceSegmentId) onInspectSegment(item.sourceSegmentId);
+                      }}
                       aria-pressed={isLinkedSegmentSelected}
-                      className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-[8px] border px-3 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#02754b] sm:min-h-0 sm:justify-start sm:py-1.5 ${
+                      className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-[8px] border px-3 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#02754b] sm:min-h-0 sm:justify-start sm:py-1.5 ${
                         isLinkedSegmentSelected
                           ? 'border-[#00783c] bg-[#00783c] text-white'
                           : 'cursor-pointer border-[#cde0d4] bg-white text-[#00783c] hover:bg-[#edf5f0]'
@@ -398,7 +410,9 @@ export function ClarificationWorkbenchPanel({
                         className="h-3.5 w-3.5"
                         aria-hidden="true"
                       />
-                      <span>Inspect transcript at {item.sourceTimestamp}</span>
+                      <span>
+                        {hasSource ? `Inspect transcript at ${item.sourceTimestamp}` : 'No linked transcript segment'}
+                      </span>
                     </button>
                   </div>
                   <blockquote className="mt-2 border-l-2 border-l-[#00783c] pl-3 text-xs italic leading-relaxed text-[#495057] sm:text-sm">

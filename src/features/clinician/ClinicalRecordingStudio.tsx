@@ -1526,7 +1526,7 @@ export function ClinicalRecordingStudio({ defaultMode = 'microphone', initialSes
                     Patient
                   </dt>
                   <dd className="truncate text-sm font-semibold text-[#0d4026]">
-                    {selectedPatient.displayName}
+                    {selectedPatient?.displayName ?? ''}
                   </dd>
                 </div>
                 <div className="min-w-0 rounded-[8px] bg-white px-3 py-2 border border-[#e4ece7]">

@@ -553,6 +553,11 @@ export function SoapReportEditorPanel({
                                     )
                                   }
                                   aria-pressed={isSelected}
+                                  title={
+                                    finding.uncertainWords?.length
+                                      ? `Whisper was unsure about: ${finding.uncertainWords.join(', ')}`
+                                      : undefined
+                                  }
                                   className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 py-1 text-left text-[11.5px] font-semibold transition-colors ${
                                     isSelected
                                       ? 'border-[#00783c] bg-[#00783c] text-white'

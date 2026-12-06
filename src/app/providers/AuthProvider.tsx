@@ -3,12 +3,14 @@ import {
   createContext,
   useCallback,
   useContext,
+  useState,
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { parseValidUserRole, type User, type UserRole } from '../../domain/models';
 import { DEMO_USERS } from '../../services/demo/fixtures';
+import { setDevRole } from '../../services/api/dev-identity';
 import { useServiceContext } from './ServiceProvider';
 
 export interface AuthContextValue {
@@ -47,17 +49,27 @@ export function AuthProvider({
   });
 
   // Connected mode: the API decides who we are, and its user id must match the visit's clinician.
-  const currentUser = (!isDemoMode && connectedUser) || resolveUserForRole(activeRole ?? 'clinician');
+  // A role switch there also tells the API to act as that role's seeded user (X-Dev-User).
+  const [viewRole, setViewRole] = useState<UserRole | null>(null);
+  const account = (!isDemoMode && connectedUser) || resolveUserForRole(activeRole ?? 'clinician');
+  const currentUser =
+    viewRole && viewRole !== account.role ? resolveUserForRole(viewRole) : account;
   const isAuthenticated = isDemoMode ? activeRole !== null : true;
 
   const switchDemoRole = useCallback(
     async (role: UserRole): Promise<User> => {
       const validated = parseValidUserRole(role) ?? 'clinician';
+      if (!isDemoMode) {
+        setDevRole(validated);
+        setViewRole(validated);
+        void queryClient.invalidateQueries();
+        return resolveUserForRole(validated);
+      }
       const updated = await services.auth.switchRole(validated);
       void queryClient.invalidateQueries();
       return updated;
     },
-    [queryClient, services.auth],
+    [isDemoMode, queryClient, services.auth],
   );
 
   const signOut = useCallback(async (): Promise<void> => {

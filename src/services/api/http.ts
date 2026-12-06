@@ -1,5 +1,8 @@
+import { devUserHeaders } from './dev-identity';
+
 export async function apiRequest<T>(baseUrl: string, path: string, init?: RequestInit): Promise<T> {
     const headers = new Headers(init?.headers);
+    Object.entries(devUserHeaders()).forEach(([k, v]) => headers.set(k, v));
     // A FormData body must keep the browser's own multipart Content-Type (it carries the boundary).
     const isForm = init?.body instanceof FormData;
     if (!isForm && !headers.has('Content-Type')) {

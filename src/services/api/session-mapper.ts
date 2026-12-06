@@ -3,6 +3,7 @@ import type {
     DepartmentId,
     DiagnosisCategory,
     PipelineStageKey,
+    PrivacyStatus,
 } from '../../domain/models';
 
 export type ApiSessionStatus =
@@ -33,9 +34,15 @@ export interface ApiSession {
     readonly failedStage: PipelineStageKey | null;
     readonly releasedAt: string | null;
     readonly releasedBy: number | null;
+    readonly releasedByName?: string | null;
+    readonly approvedRevision?: number | null;
     readonly diagnosisCategory: DiagnosisCategory;
     readonly primarySymptom: ClinicalSession['primarySymptom'];
     readonly privacyVerifiedAt: string | null;
+    readonly privacyStatus?: PrivacyStatus;
+    readonly privacyPassesCompleted?: number;
+    readonly privacyRetryReason?: string | null;
+    readonly unresolvedClarifications?: number;
 }
 
 const DEPARTMENTS: readonly DepartmentId[] = ['primary_care', 'endocrinology', 'cardiology', 'acute_care'];
@@ -54,6 +61,7 @@ export function toClinicalSession(s: ApiSession): ClinicalSession {
     const hasAudio = st !== 'pending';
     const draftReady = st === 'summarized' || st === 'verified' || st === 'released';
     const approved = st === 'verified' || st === 'released';
+    const openQuestions = s.unresolvedClarifications ?? 0;
 
     return {
         id: String(s.id),
@@ -102,9 +110,10 @@ export function toClinicalSession(s: ApiSession): ClinicalSession {
         review: {
             status: approved
                 ? 'approved_finalized'
-                : st === 'summarized' ? 'draft_ready_for_approval' : 'not_generated',
+                : st !== 'summarized' ? 'not_generated'
+                    : openQuestions > 0 ? 'draft_requires_clarification' : 'draft_ready_for_approval',
             currentRevision: draftReady ? 1 : 0,   // real value comes from /summaries
-            unresolvedClarificationCount: 0,
+            unresolvedClarificationCount: openQuestions,
             isDraftSaved: false,
         },
 
@@ -114,16 +123,17 @@ export function toClinicalSession(s: ApiSession): ClinicalSession {
                     status: 'released',
                     releasedAt: s.releasedAt ?? undefined,
                     releasedByUserId: idOrUndefined(s.releasedBy),
+                    releasedByDisplayName: s.releasedByName ?? undefined,
+                    releasedRevision: s.approvedRevision ?? undefined,
                 }
                 : { status: 'not_released' },
 
-        privacy: s.privacyVerifiedAt
-            ? {
-                status: 'verified_eligible',
-                safeHarborChecked: true,
-                independentPassesCompleted: 2,
-                lastProcessedAt: s.privacyVerifiedAt,
-            }
-            : { status: 'not_started', safeHarborChecked: false, independentPassesCompleted: 0 },
+        privacy: {
+            status: s.privacyStatus ?? (s.privacyVerifiedAt ? 'verified_eligible' : 'not_started'),
+            safeHarborChecked: (s.privacyStatus ?? (s.privacyVerifiedAt ? 'verified_eligible' : '')) === 'verified_eligible',
+            independentPassesCompleted: s.privacyPassesCompleted ?? (s.privacyVerifiedAt ? 2 : 0),
+            lastProcessedAt: s.privacyVerifiedAt ?? undefined,
+            retryReason: s.privacyRetryReason ?? undefined,
+        },
     };
 }

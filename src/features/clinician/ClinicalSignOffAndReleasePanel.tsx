@@ -63,6 +63,7 @@ const AUDIT_ACTION_BADGE: Record<
   REPORT_APPROVED_FINALIZED: { label: 'Approved & Finalized', tone: 'success' },
   REPORT_RELEASED_TO_PATIENT: { label: 'Released to Patient', tone: 'success' },
   PRIVACY_VERIFICATION_COMPLETED: { label: 'Privacy Verified', tone: 'success' },
+  PRIVACY_VERIFICATION_RETRY_REQUIRED: { label: 'Privacy Retry Required', tone: 'warning' },
   PREFERENCES_UPDATED: { label: 'Preferences Updated', tone: 'neutral' },
 };
 

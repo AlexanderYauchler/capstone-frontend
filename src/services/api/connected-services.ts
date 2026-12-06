@@ -1,9 +1,9 @@
 import { env } from '../../config/env';
-import type { ICoSignServices } from '../contracts';
-import { getConnectedReviewBundle } from './connected-review';
+import type { DashboardSummaryMetrics, ICoSignServices } from '../contracts';
+import { getConnectedReviewBundle, toReleasedReport } from './connected-review';
 import { apiRequest } from './http';
 import { toClinicalSession, type ApiSession, type ApiSessionStatus } from './session-mapper';
-import type {PipelineStageKey, PipelineStageState, ProcessingLifecycleState, ProcessingStatus,
+import type {AnalyticsSummaryResponse, PipelineStageKey, PipelineStageState, ProcessingLifecycleState, ProcessingStatus,
   RecordingMetadata, StageStatus, User, WorkspacePreferences} from '../../domain/models';
 
 // ============================================================================
@@ -19,11 +19,11 @@ const EXT_BY_MIME: Record<string, string> = {
 
 // Frontend status filter -> backend statuses it covers
 const STATUS_FILTER_TO_API: Record<string, readonly ApiSessionStatus[]> = {
-  processing: ['transcribed', 'redacted'],
+  processing: ['transcribed'],
   needs_review: ['summarized'],
   processing_interrupted: ['failed'],
-  clarification_needed: [],
-  released: [],
+  clarification_needed: ['summarized'],
+  released: ['released'],
 };
 
 interface ApiRecording {
@@ -103,6 +103,7 @@ const toProcessingState = (p: ApiProcessingStatus): ProcessingLifecycleState => 
 const DEV_CLINICIAN: User = {
   id: '4',
   displayName: 'Dr. Jordan Lee',
+  email: 'jordan.lee@northfield-demo.org',
   role: 'clinician',
   title: 'Attending Physician · Primary Care',
   department: 'primary_care',
@@ -153,7 +154,7 @@ export function createConnectedServices(apiBaseUrl: string): ICoSignServices {
       signOut: async () => {},
     },
     sessions: {
-      getDashboardMetrics: () => notConnectedError('/sessions/dashboard-metrics'),
+      getDashboardMetrics: () => apiRequest<DashboardSummaryMetrics>(apiBaseUrl, '/sessions/dashboard-metrics'),
 
       listSessions: async (filter) => {
         const params = new URLSearchParams();
@@ -244,16 +245,67 @@ export function createConnectedServices(apiBaseUrl: string): ICoSignServices {
       completeProcessingPipelineDemo: async (sessionId) => ({ session: await getSession(sessionId) }),
     },
     review: {
-      saveDraft: ({ sessionId }) => notConnectedError(`/sessions/${sessionId}/report/save`),
-      resolveClarifications: ({ sessionId }) =>
-        notConnectedError(`/sessions/${sessionId}/clarifications`),
-      reopenClarification: ({ sessionId, questionId }) =>
-        notConnectedError(`/sessions/${sessionId}/clarifications/${questionId}/reopen`),
-      editReport: ({ sessionId }) => notConnectedError(`/sessions/${sessionId}/report`),
-      rejectAndRegenerate: ({ sessionId }) =>
-        notConnectedError(`/sessions/${sessionId}/report/reject`),
-      completeRegeneration: (sessionId) =>
-        notConnectedError(`/sessions/${sessionId}/report/complete-regeneration`),
+      saveDraft: async ({ sessionId, expectedRevision }) => {
+        await apiRequest(apiBaseUrl, `${sessionPath(sessionId)}/report/save`, {
+          method: 'POST',
+          body: JSON.stringify({ expectedRevision }),
+        });
+        return getSession(sessionId);
+      },
+
+      resolveClarifications: async ({ sessionId, expectedRevision, answers }) => {
+        await apiRequest(apiBaseUrl, `${sessionPath(sessionId)}/clarifications`, {
+          method: 'POST',
+          body: JSON.stringify({
+            expectedRevision,
+            answers: answers.map((a) => ({
+              clarificationId: Number(a.questionId),
+              responseText: a.responseText,
+            })),
+          }),
+        });
+        return getConnectedReviewBundle(apiBaseUrl, sessionId);
+      },
+
+      reopenClarification: async ({ sessionId, questionId }) => {
+        await apiRequest(
+          apiBaseUrl,
+          `${sessionPath(sessionId)}/clarifications/${encodeURIComponent(questionId)}/reopen`,
+          { method: 'POST' },
+        );
+        return getConnectedReviewBundle(apiBaseUrl, sessionId);
+      },
+
+      editReport: async ({ sessionId, expectedRevision, soapUpdates, changeSummary, ...sections }) => {
+        const soap = { ...sections, ...soapUpdates };
+        await apiRequest(apiBaseUrl, `${sessionPath(sessionId)}/report`, {
+          method: 'POST',
+          body: JSON.stringify({
+            expectedRevision,
+            subjective: soap.subjective ?? '',
+            objective: soap.objective ?? '',
+            assessment: soap.assessment ?? '',
+            plan: soap.plan ?? '',
+            additionalNotes: soap.additionalNotes,
+            changeSummary,
+          }),
+        });
+        return getConnectedReviewBundle(apiBaseUrl, sessionId);
+      },
+
+      rejectAndRegenerate: async ({ sessionId, expectedRevision, rejectionReason }) => {
+        await apiRequest(apiBaseUrl, `${sessionPath(sessionId)}/report/reject`, {
+          method: 'POST',
+          body: JSON.stringify({
+            expectedRevision,
+            rejectionReason,
+            model: env.VITE_OLLAMA_MODEL,
+          }),
+        });
+        return getConnectedReviewBundle(apiBaseUrl, sessionId);
+      },
+
+      completeRegeneration: (sessionId) => getConnectedReviewBundle(apiBaseUrl, sessionId),
       approveAndFinalize: async ({ sessionId, expectedRevision }) => {
         await apiRequest(apiBaseUrl, `${sessionPath(sessionId)}/report/approve`, {
           method: 'POST',
@@ -270,15 +322,27 @@ export function createConnectedServices(apiBaseUrl: string): ICoSignServices {
       },
     },
     privacy: {
-      completePrivacyVerification: (id) => notConnectedError(`/sessions/${id}/privacy/verify`),
-      triggerVerificationRetryDemo: (id) => notConnectedError(`/sessions/${id}/privacy/retry`),
+      completePrivacyVerification: async (id) =>
+        toClinicalSession(await apiRequest<ApiSession>(apiBaseUrl, `${sessionPath(id)}/privacy/verify`, { method: 'POST' })),
+      triggerVerificationRetryDemo: async (id) =>
+        toClinicalSession(await apiRequest<ApiSession>(apiBaseUrl, `${sessionPath(id)}/privacy/retry`, { method: 'POST' })),
     },
     patientPortal: {
-      listReleasedReportsForPatient: () => notConnectedError('/patient/reports'),
-      getReleasedReportDetail: (_, id) => notConnectedError(`/patient/reports/${id}`),
+      // the API knows the patient from the signed-in user, so the patientId argument is not sent
+      listReleasedReportsForPatient: async () => {
+        const rows = await apiRequest<{ session: ApiSession; report: unknown }[]>(apiBaseUrl, '/patient/reports');
+        return rows.map(toReleasedReport);
+      },
+      getReleasedReportDetail: async (_, id) =>
+        toReleasedReport(await apiRequest<{ session: ApiSession; report: unknown }>(apiBaseUrl, `/patient/reports/${id}`)),
     },
     analytics: {
-      getAggregateSummary: () => notConnectedError('/analytics/aggregate'),
+      getAggregateSummary: (criteria) => {
+        const query = new URLSearchParams(
+          Object.entries(criteria).filter(([, v]) => v != null && v !== '').map(([k, v]) => [k, String(v)]),
+        ).toString();
+        return apiRequest<AnalyticsSummaryResponse>(apiBaseUrl, `/analytics/aggregate${query ? `?${query}` : ''}`);
+      },
     },
     admin: {
       listAuditEvents: () => notConnectedError('/audit-events'),

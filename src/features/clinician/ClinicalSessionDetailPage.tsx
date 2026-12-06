@@ -212,7 +212,7 @@ export function ClinicalSessionDetailPage() {
   }
 
   const derived = deriveSessionDisplayState(session);
-  const canEdit = !isConnected && canSaveOrEditDraft(currentUser, session);
+  const canEdit = canSaveOrEditDraft(currentUser, session);
   const visibleWorkflowStage: 3 | 4 =
     session.review.status === 'approved_finalized' ? 4 : workflowStage;
   const canProceedToFinalize = Boolean(
@@ -614,7 +614,7 @@ export function ClinicalSessionDetailPage() {
             </p>
           </div>
 
-          <div className={isConnected ? 'hidden' : 'flex flex-wrap items-center gap-2 shrink-0'}>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <ButtonLink
               to={`/clinician/sessions/${session.id}/summary`}
               variant="heroDark"
@@ -682,10 +682,8 @@ export function ClinicalSessionDetailPage() {
             </div>
 
             <p className="text-xs sm:text-sm text-[#242628] leading-relaxed">
-              {isConnected ? (
-                report
-                  ? 'Review the backend SOAP note against the visit transcript.'
-                  : 'Refresh this review to check for the latest transcript and SOAP draft.'
+              {isConnected && !report ? (
+                'Refresh this review to check for the latest transcript and SOAP draft.'
               ) : derived.code === 'CLARIFICATION_NEEDED' ||
               derived.code === 'DRAFT_SAVED_NEEDS_CLARIFICATION' ? (
                 <>
@@ -893,7 +891,7 @@ export function ClinicalSessionDetailPage() {
               report={report}
               derived={derived}
               canEdit={canEdit}
-              connectedReadOnly={isConnected}
+              connectedReadOnly={isConnected && !canEdit}
               draftSoap={effectiveSoap}
               hasUnsavedSoapChanges={hasUnsavedSoapChanges}
               isSaving={isMutating}
@@ -968,7 +966,7 @@ export function ClinicalSessionDetailPage() {
         </div>
       </div>
 
-      {!isConnected && visibleWorkflowStage === 3 && report && (
+      {visibleWorkflowStage === 3 && report && (
         <Card padding="md" className="max-w-4xl mx-auto w-full border-t-4 border-t-[#00783c]">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1">

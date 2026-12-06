@@ -280,6 +280,7 @@ export interface ProvenanceFinding {
   readonly sourceTimestamp?: string;
   readonly sourceSegmentId?: string;
   readonly requiresClarification: boolean;
+  readonly uncertainWords?: readonly string[];
   readonly soapSection?: SoapSectionKey;
 }
 
@@ -466,6 +467,7 @@ export type AuditActionType =
   | 'REPORT_APPROVED_FINALIZED'
   | 'REPORT_RELEASED_TO_PATIENT'
   | 'PRIVACY_VERIFICATION_COMPLETED'
+  | 'PRIVACY_VERIFICATION_RETRY_REQUIRED'
   | 'PREFERENCES_UPDATED';
 
 export interface AuditEvent {

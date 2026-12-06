@@ -1,10 +1,15 @@
 import { z } from 'zod';
 import type {
+  ClarificationQuestion,
   ClinicalReport,
   ClinicalSession,
+  PipelineStageState,
+  ReportRevision,
   Transcript,
 } from '../../domain/models';
 import type { SessionReviewBundle } from '../contracts';
+import { devUserHeaders } from './dev-identity';
+import { toClinicalSession, type ApiSession } from './session-mapper';
 
 const id = z.number().int().positive();
 const department = z.enum([
@@ -48,6 +53,8 @@ const sessionSchema = z.object({
   clinicianName: z.string().nullable(),
   department: z.string().nullable(),
   visitType: z.string().nullable(),
+  lastSavedRevision: z.number().int().nullish(),
+  processingRetryCount: z.number().int().default(0),
   consentConfirmedAt: z.string().nullish(),
   consentConfirmedBy: id.nullish(),
   processingStartedAt: z.string().nullish(),
@@ -88,6 +95,73 @@ const findingSchema = z.object({
   sourceSegmentId: z.union([id, z.string()]).nullish(),
   sourceTimestamp: z.string().nullish(),
   requiresClarification: z.boolean(),
+  uncertainWords: z.array(z.string()).nullish(),
+});
+
+// A visit only has these once the pipeline has written them.
+const TRANSCRIBED_STATUSES = new Set([
+  'transcribed',
+  'summarized',
+  'redacted',
+  'verified',
+  'released',
+  'failed',
+]);
+const DRAFTED_STATUSES = new Set([
+  'summarized',
+  'redacted',
+  'verified',
+  'released',
+]);
+
+const recordingSchema = z.object({
+  id,
+  origin: z.enum(['live_microphone', 'uploaded_file']),
+  fileName: z.string().nullish(),
+  durationSeconds: seconds,
+  createdAt: z.string(),
+});
+
+const stageSchema = z.object({
+  key: z.enum([
+    'audio_validation',
+    'speech_transcription',
+    'speaker_attribution',
+    'structured_report',
+    'clinician_review',
+  ]),
+  status: z.enum(['waiting', 'in_progress', 'complete', 'failed']),
+});
+
+const processingSchema = z.object({
+  status: z.string(),
+  failedStage: stageSchema.shape.key.nullish(),
+  startedAt: z.string().nullish(),
+  completedAt: z.string().nullish(),
+  retryCount: z.number().int(),
+  maxRetries: z.number().int(),
+  stages: z.array(stageSchema),
+});
+
+const nextStepsSchema = z.object({
+  medicationSummary: z.string().nullish(),
+  testsOrdered: z.string().nullish(),
+  followUpInstructions: z.string().nullish(),
+  contactGuidance: z.string().nullish(),
+});
+
+const clarificationSchema = z.object({
+  id,
+  summaryId: id,
+  orderIndex: z.number().int(),
+  prompt: z.string(),
+  sourceSegmentId: id.nullish(),
+  sourceQuote: z.string().nullish(),
+  status: z.enum(['unresolved', 'resolved']),
+  responseText: z.string().nullish(),
+  respondedBy: id.nullish(),
+  respondedAt: z.string().nullish(),
+  clinicalRationale: z.string().nullish(),
 });
 
 const summarySchema = z.object({
@@ -101,6 +175,14 @@ const summarySchema = z.object({
   neededClarification: z.string().nullish(),
   followUpDocumented: z.boolean(),
   provenanceFindings: z.unknown(),
+  origin: z.string(),
+  additionalNotes: z.string().nullish(),
+  changeSummary: z.string().nullish(),
+  rejectionReason: z.string().nullish(),
+  createdBy: id.nullish(),
+  patientNextSteps: z.unknown(),
+  narrativeSummary: z.string().nullish(),
+  createdAt: z.string(),
 });
 
 async function readJson<Schema extends z.ZodType>(
@@ -111,7 +193,7 @@ async function readJson<Schema extends z.ZodType>(
   missingDetail?: string,
 ): Promise<z.output<Schema> | undefined> {
   const response = await fetch(url, {
-    headers: { Accept: 'application/json' },
+    headers: { Accept: 'application/json', ...devUserHeaders() },
     signal,
   });
   if (response.status === 404) {
@@ -141,6 +223,21 @@ function formatSegmentTime(seconds: number): string {
   return `${minutes}:${remainder}`;
 }
 
+const STAGE_LABELS: Record<z.infer<typeof stageSchema>['key'], string> = {
+  audio_validation: 'Check audio',
+  speech_transcription: 'Transcribe conversation',
+  speaker_attribution: 'Identify speakers',
+  structured_report: 'Draft SOAP report',
+  clinician_review: 'Ready for your review',
+};
+
+const STAGE_DETAIL: Record<z.infer<typeof stageSchema>['status'], string> = {
+  complete: 'Done',
+  in_progress: 'Working on this step…',
+  failed: 'This step did not finish',
+  waiting: 'Waiting for the previous step',
+};
+
 function mapTranscript(
   visitId: string,
   data: z.infer<typeof transcriptSchema>,
@@ -167,10 +264,82 @@ function mapTranscript(
   };
 }
 
+function mapClarifications(
+  visitId: string,
+  revision: number,
+  rows: z.infer<typeof clarificationSchema>[],
+  transcript?: Transcript,
+): ClarificationQuestion[] {
+  const segments = new Map(
+    transcript?.segments.map((segment) => [segment.id, segment]),
+  );
+  return rows.map((row) => {
+    const segment = segments.get(String(row.sourceSegmentId));
+    return {
+      id: String(row.id),
+      sessionId: visitId,
+      reportRevision: revision,
+      orderIndex: row.orderIndex,
+      prompt: row.prompt,
+      defaultDemoAnswer: '',
+      sourceSegmentId: segment?.id ?? '',
+      sourceTimestamp: segment?.timestampLabel ?? '',
+      sourceQuote: row.sourceQuote ?? '',
+      clinicalRationale: row.clinicalRationale ?? '',
+      status: row.status,
+      response:
+        row.responseText && row.respondedAt
+          ? {
+              questionId: String(row.id),
+              responseText: row.responseText,
+              respondedByUserId: String(row.respondedBy ?? ''),
+              respondedByDisplayName: '',
+              respondedAt: row.respondedAt,
+            }
+          : undefined,
+    };
+  });
+}
+
+const REVISION_ORIGINS = [
+  'ai_initial_draft',
+  'clinician_clarification',
+  'clinician_edit',
+  'ai_regenerated_draft',
+] as const;
+
+function mapRevisions(
+  rows: z.infer<typeof summarySchema>[],
+  clinicianName: string,
+): ReportRevision[] {
+  return rows.map((row) => ({
+    revisionNumber: row.revisionNumber,
+    createdAt: row.createdAt,
+    origin:
+      (REVISION_ORIGINS as readonly string[]).includes(row.origin)
+        ? (row.origin as ReportRevision['origin'])
+        : 'ai_initial_draft',
+    authorId: String(row.createdBy ?? 'ai'),
+    authorDisplayName: row.createdBy == null ? 'CoSign drafter' : clinicianName,
+    soap: {
+      subjective: row.subjective ?? '',
+      objective: row.objective ?? '',
+      assessment: row.assessment ?? '',
+      plan: row.plan ?? '',
+      additionalNotes: row.additionalNotes ?? undefined,
+    },
+    unresolvedClarificationCount: 0,
+    changeSummary: row.changeSummary ?? `Revision ${row.revisionNumber}`,
+    rejectionReason: row.rejectionReason ?? undefined,
+  }));
+}
+
 function mapReport(
   session: ClinicalSession,
   data: z.infer<typeof summarySchema>,
   transcript?: Transcript,
+  clarifications: ClarificationQuestion[] = [],
+  revisions: ReportRevision[] = [],
 ): ClinicalReport {
   const segments = new Map(
     transcript?.segments.map((segment) => [segment.id, segment]),
@@ -178,6 +347,7 @@ function mapReport(
   const findings = Array.isArray(data.provenanceFindings)
     ? data.provenanceFindings
     : [];
+  const nextSteps = nextStepsSchema.safeParse(data.patientNextSteps).data;
   return {
     id: String(data.id),
     sessionId: session.id,
@@ -188,11 +358,13 @@ function mapReport(
     encounterDate: session.encounterDate,
     templateId: session.templateId,
     currentRevision: data.revisionNumber,
+    narrativeSummary: data.narrativeSummary ?? undefined,
     soap: {
       subjective: data.subjective ?? '',
       objective: data.objective ?? '',
       assessment: data.assessment ?? '',
       plan: data.plan ?? '',
+      additionalNotes: data.additionalNotes ?? undefined,
     },
     provenanceFindings: findings.flatMap((finding: unknown) => {
       const parsed = findingSchema.safeParse(finding);
@@ -208,19 +380,29 @@ function mapReport(
           sourceSegmentId: segment?.id,
           sourceTimestamp: source.sourceTimestamp ?? segment?.timestampLabel,
           requiresClarification: source.requiresClarification,
+          uncertainWords: source.uncertainWords ?? undefined,
         },
       ];
     }),
-    clarifications: [],
-    revisions: [],
+    clarifications,
+    revisions,
     patientNextSteps: {
-      medicationSummary: '',
-      testsOrdered: '',
-      followUpInstructions: '',
-      contactGuidance: '',
+      medicationSummary: nextSteps?.medicationSummary ?? '',
+      testsOrdered: nextSteps?.testsOrdered ?? '',
+      followUpInstructions: nextSteps?.followUpInstructions ?? '',
+      contactGuidance: nextSteps?.contactGuidance ?? '',
     },
     isSimulatedAiOutput: false,
   };
+}
+
+// A released report from /patient/reports: the visit plus the revision the clinician approved.
+// The portal leaves provenance out, so a missing key becomes an empty list.
+const releasedReportSchema = summarySchema.extend({ provenanceFindings: z.unknown().default([]) });
+
+export function toReleasedReport(row: { session: ApiSession; report: unknown }) {
+  const session = toClinicalSession(row.session);
+  return { session, report: mapReport(session, releasedReportSchema.parse(row.report)) };
 }
 
 export async function getConnectedReviewBundle(
@@ -233,22 +415,44 @@ export async function getConnectedReviewBundle(
   if (!visit || String(visit.id) !== visitId)
     throw new Error('The backend returned a different visit.');
 
-  const [latestTranscript, latestSummary] = await Promise.all([
-    readJson(
-      `${url}/transcripts/latest`,
-      transcriptSchema,
-      'transcript',
-      signal,
-      'No transcript yet',
-    ),
-    readJson(
-      `${url}/summaries/latest`,
-      summarySchema,
-      'SOAP draft',
-      signal,
-      'No summary for this visit yet',
-    ),
-  ]);
+  // Asking for a transcript or draft the visit cannot have yet only produces 404s in the console.
+  const hasTranscript = TRANSCRIBED_STATUSES.has(visit.status);
+  const hasDraft = DRAFTED_STATUSES.has(visit.status);
+
+  const [latestTranscript, latestSummary, clarificationRows, recordings, processing, revisionRows] =
+    await Promise.all([
+      hasTranscript
+        ? readJson(
+            `${url}/transcripts/latest`,
+            transcriptSchema,
+            'transcript',
+            signal,
+            'No transcript yet',
+          )
+        : undefined,
+      hasDraft
+        ? readJson(
+            `${url}/summaries/latest`,
+            summarySchema,
+            'SOAP draft',
+            signal,
+            'No summary for this visit yet',
+          )
+        : undefined,
+      hasDraft
+        ? readJson(
+            `${url}/clarifications`,
+            z.array(clarificationSchema),
+            'clarifications',
+            signal,
+          )
+        : undefined,
+      readJson(`${url}/recordings`, z.array(recordingSchema), 'recordings', signal),
+      readJson(`${url}/processing/status`, processingSchema, 'processing status', signal),
+      hasDraft
+        ? readJson(`${url}/summaries`, z.array(summarySchema), 'revisions', signal)
+        : undefined,
+    ]);
 
   if (
     latestTranscript &&
@@ -273,6 +477,11 @@ export async function getConnectedReviewBundle(
   );
   const summary = mismatchedSummary ? undefined : latestSummary;
   const draftReady = Boolean(summary);
+  const questions = summary
+    ? (clarificationRows ?? []).filter((row) => row.summaryId === summary.id)
+    : [];
+  const recording = (recordings ?? [])[0];
+  const clinicianName = visit.clinicianName ?? 'Unassigned';
 
   const session: ClinicalSession = {
     id: visitId,
@@ -297,7 +506,7 @@ export async function getConnectedReviewBundle(
             ? 'ready_to_capture'
             : 'consent_pending'
           : 'capture_completed',
-      origin: 'unselected',
+      origin: recording?.origin ?? 'unselected',
       consentConfirmed: Boolean(visit.consentConfirmedAt),
       consentConfirmedAt: visit.consentConfirmedAt ?? undefined,
       consentConfirmedByUserId:
@@ -305,7 +514,7 @@ export async function getConnectedReviewBundle(
           ? undefined
           : String(visit.consentConfirmedBy),
       selectedDeviceLabel: '',
-      durationSeconds: 0,
+      durationSeconds: recording?.durationSeconds ?? 0,
     },
     processing: {
       status:
@@ -315,16 +524,34 @@ export async function getConnectedReviewBundle(
             ? 'completed'
             : 'idle',
       startedAt: visit.processingStartedAt ?? undefined,
-      stages: [],
-      retryCount: 0,
-      maxRetries: 0,
+      completedAt: processing?.completedAt ?? undefined,
+      failedStage: processing?.failedStage ?? undefined,
+      stages: (processing?.stages ?? []).map(
+        (stage): PipelineStageState => ({
+          key: stage.key,
+          label: STAGE_LABELS[stage.key],
+          status: stage.status,
+          detailMessage: STAGE_DETAIL[stage.status],
+        }),
+      ),
+      retryCount: processing?.retryCount ?? visit.processingRetryCount,
+      maxRetries: processing?.maxRetries ?? 2,
     },
     review: {
-      status: draftReady ? 'draft_ready_for_approval' : 'not_generated',
+      status:
+        visit.status === 'verified' || visit.status === 'released'
+          ? 'approved_finalized'
+          : draftReady
+            ? 'draft_ready_for_approval'
+            : 'not_generated',
       currentReportId: summary && String(summary.id),
       currentRevision: summary?.revisionNumber ?? 0,
-      unresolvedClarificationCount: 0,
-      isDraftSaved: false,
+      unresolvedClarificationCount: questions.filter(
+        (row) => row.status === 'unresolved',
+      ).length,
+      isDraftSaved:
+        visit.lastSavedRevision != null &&
+        visit.lastSavedRevision === summary?.revisionNumber,
     },
     release: {
       status: visit.status === 'released' ? 'released' : 'not_released',
@@ -342,7 +569,15 @@ export async function getConnectedReviewBundle(
   return {
     session,
     transcript,
-    report: summary && mapReport(session, summary, transcript),
+    report:
+      summary &&
+      mapReport(
+        session,
+        summary,
+        transcript,
+        mapClarifications(visitId, summary.revisionNumber, questions, transcript),
+        mapRevisions(revisionRows ?? [summary], clinicianName),
+      ),
     reviewNotice: mismatchedSummary
       ? 'The latest SOAP draft belongs to an earlier transcript. Refresh after the draft for this transcript is available.'
       : (summary?.neededClarification ?? undefined),
