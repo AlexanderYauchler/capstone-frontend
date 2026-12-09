@@ -359,8 +359,18 @@ describe('CoSign Sequence 3B — Functional Clinical Review Workbench', () => {
 
     // Click a genuine source-linked provenance chip ("Symptoms · 00:28")
     const symptomsChip = screen.getByRole('button', { name: /Symptoms · 00:28/i });
+    const transcriptList = screen.getByRole('list', { name: /Visit transcript segments/i });
+    const symptomsSegment = within(transcriptList)
+      .getByRole('button', { name: /Select evidence at 00:28/i })
+      .closest('li')!;
+    const scrollBy = vi.fn();
+    Object.defineProperty(transcriptList, 'scrollBy', { value: scrollBy });
+    vi.spyOn(transcriptList, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 300));
+    vi.spyOn(symptomsSegment, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 400, 400, 150));
+
     await user.click(symptomsChip);
     expect(symptomsChip).toHaveAttribute('aria-pressed', 'true');
+    expect(scrollBy).toHaveBeenCalledWith({ top: 250 });
     expect(
       await screen.findByText(/Selected Evidence · 00:28 \(Symptoms reported\)/i),
     ).toBeInTheDocument();
@@ -369,12 +379,18 @@ describe('CoSign Sequence 3B — Functional Clinical Review Workbench', () => {
     const transcriptSearch = screen.getByLabelText(/Search within transcript/i);
     await user.type(transcriptSearch, 'metformin');
     expect(await screen.findByText(/1 of 4 segments/i)).toBeInTheDocument();
-    const transcriptList = screen.getByRole('list', { name: /Visit transcript segments/i });
     expect(
       within(transcriptList).getByText(
         /I take metformin twice a day, but I can’t remember the strength\./i,
       ),
     ).toBeInTheDocument();
+
+    await user.click(symptomsChip);
+    await user.click(symptomsChip);
+    expect(transcriptSearch).toHaveValue('');
+    expect(
+      within(transcriptList).getByRole('button', { name: /Clear evidence at 00:28/i }),
+    ).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('enforces read-only mode on finalized reports, handles ungenerated reports, and blocks unauthorized roles', async () => {

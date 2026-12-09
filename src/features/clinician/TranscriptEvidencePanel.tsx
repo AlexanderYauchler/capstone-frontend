@@ -41,7 +41,10 @@ export function TranscriptEvidencePanel({
 }: TranscriptEvidencePanelProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [speakerFilter, setSpeakerFilter] = useState<SpeakerFilter>('all');
+  const [previousActiveSegmentId, setPreviousActiveSegmentId] = useState(activeSegmentId);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const segmentListRef = useRef<HTMLOListElement>(null);
+  const selectedSegmentRef = useRef<HTMLLIElement>(null);
 
   const segments = useMemo(() => transcript?.segments ?? [], [transcript]);
 
@@ -142,24 +145,33 @@ export function TranscriptEvidencePanel({
   const hasActiveFilters =
     searchQuery.trim().length > 0 || speakerFilter !== 'all';
 
+  const visibleActiveSegment =
+    activeSegment && filteredSegments.includes(activeSegment) ? activeSegment : null;
+
+  if (previousActiveSegmentId !== activeSegmentId) {
+    setPreviousActiveSegmentId(activeSegmentId);
+    if (activeSegment && !visibleActiveSegment) {
+      setSearchQuery('');
+      setSpeakerFilter('all');
+    }
+  }
+
   useEffect(() => {
-    if (!activeSegmentId || typeof document === 'undefined') return;
-    const frame = window.requestAnimationFrame(() => {
-      const selectedSegment = document.getElementById(
-        `transcript-segment-${activeSegmentId}`,
-      );
-      if (
-        selectedSegment &&
-        typeof selectedSegment.scrollIntoView === 'function'
-      ) {
-        selectedSegment.scrollIntoView({
-          behavior: 'smooth',
-          block: 'nearest',
-        });
-      }
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [activeSegmentId]);
+    const list = segmentListRef.current;
+    const selectedSegment = selectedSegmentRef.current;
+    if (!visibleActiveSegment || !list || !selectedSegment) return;
+
+    const listBounds = list.getBoundingClientRect();
+    const segmentBounds = selectedSegment.getBoundingClientRect();
+    const distanceToTop = segmentBounds.top - listBounds.top;
+    const distanceToBottom = segmentBounds.bottom - listBounds.bottom;
+
+    if (distanceToTop < 0 && distanceToBottom <= 0) {
+      list.scrollBy({ top: distanceToTop });
+    } else if (distanceToBottom > 0 && distanceToTop >= 0) {
+      list.scrollBy({ top: Math.min(distanceToTop, distanceToBottom) });
+    }
+  }, [visibleActiveSegment]);
 
   useEffect(() => {
     const focusSearch = (event: KeyboardEvent) => {
@@ -398,7 +410,11 @@ export function TranscriptEvidencePanel({
             )}
 
             {filteredSegments.length > 0 ? (
-              <ol className="space-y-3" aria-label="Visit transcript segments">
+              <ol
+                ref={segmentListRef}
+                className="-m-1 max-h-[55dvh] space-y-3 overflow-y-auto p-1 motion-safe:scroll-smooth lg:max-h-[65dvh]"
+                aria-label="Visit transcript segments"
+              >
                 {filteredSegments.map((segment) => {
                   const isSelected = activeSegmentId === segment.id;
                   const mappedFindings =
@@ -418,7 +434,8 @@ export function TranscriptEvidencePanel({
                     <li
                       key={segment.id}
                       id={`transcript-segment-${segment.id}`}
-                      className={`scroll-mt-24 overflow-hidden rounded-[14px] border border-l-4 text-xs transition-all ${
+                      ref={isSelected ? selectedSegmentRef : undefined}
+                      className={`overflow-hidden rounded-[14px] border border-l-4 text-xs transition-all ${
                         isSelected
                           ? 'border-[#00783c] bg-[#edf5f0]/70 ring-2 ring-[#00783c]/25'
                           : isClarificationUnresolved
