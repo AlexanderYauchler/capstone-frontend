@@ -253,12 +253,6 @@ export function ClinicalSessionDetailPage() {
     setActiveSegmentId((prev) => (prev === segmentId ? null : segmentId));
     if (segmentId) {
       setMobileTab('transcript');
-      if (typeof document !== 'undefined') {
-        const el = document.getElementById(`transcript-segment-${segmentId}`);
-        if (el && typeof el.scrollIntoView === 'function') {
-          el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        }
-      }
     }
   };
 
